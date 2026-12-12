@@ -38,7 +38,8 @@ pub struct ServiceConfig {
     /// Expected zero sign in token issuer, from `AUTH_ISSUER` (default: `auth_base_url`).
     pub auth_issuer: Option<String>,
 
-    /// zero sign in identities granted operator access, from `OPERATOR_IDENTITY_IDS`.
+    /// zero sign in identities granted operator access, from the
+    /// `OPERATOR_IDENTITY_IDS` environment variable.
     pub operator_grants: OperatorGrants,
     /// zero sign in redirect flow from `ZERO_SIGN_IN_*`; `None` leaves it off.
     pub zero_sign_in_redirect: Option<RedirectSignInConfig>,
@@ -173,6 +174,7 @@ impl ServiceConfig {
                 .or_else(|| secret("INTERNAL_SERVICE_TOKEN")),
             mixpanel_token: secret("MIXPANEL_PROJECT_TOKEN"),
             anthropic_admin_api_key: secret("ANTHROPIC_ADMIN_API_KEY"),
+            operator_grants: OperatorGrants::from_env(),
             ..Self::from_settings(crate::settings::active(), live_stripe)
         }
     }
@@ -188,7 +190,6 @@ impl ServiceConfig {
             auth_base_url: settings.auth_base_url.to_owned(),
             auth_audience: settings.auth_audience.to_owned(),
             auth_issuer: settings.auth_issuer.map(str::to_owned),
-            operator_grants: OperatorGrants::from_ids(settings.operator_identity_ids),
             service_callers: ServiceCallers::from_settings(settings.service_callers),
             zero_sign_in_redirect: RedirectSignInConfig::configured(
                 &settings.zero_sign_in_redirect,

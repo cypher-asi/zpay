@@ -285,7 +285,7 @@ invalid one keeps the flow off and is logged by name):
 | `ZERO_SIGN_IN_TOKEN_URL` | Optional; default `AUTH_BASE_URL/v1/oauth/token` |
 
 plus `AUTH_BASE_URL` (`https://zauth.zero.tech`; `AUTH_ISSUER` matching its
-`JWT_ISSUER`) and `OPERATOR_IDENTITY_IDS` ([operator-identity.md](operator-identity.md)). No
+`JWT_ISSUER`) and the `OPERATOR_IDENTITY_IDS` environment variable ([operator-identity.md](operator-identity.md)). No
 Vercel route changes: `/operator/api/*` already reaches the billing function.
 
 ## Tests

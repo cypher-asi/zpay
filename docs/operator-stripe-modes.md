@@ -92,8 +92,9 @@ explains how the two are kept apart and how to turn test mode on.
 5. In `PRODUCTION` in `crates/z-billing-service/src/settings.rs`
    ([configuration.md](configuration.md)), set:
    - to show the page: `billing_check_origin` (`BILLING_CHECK_ENABLED` and
-     `BILLING_CHECK_ORIGIN`), plus working zero sign in settings and the
-     operator in `operator_identity_ids` ([operator-identity.md](operator-identity.md)).
+     `BILLING_CHECK_ORIGIN`), plus working zero sign in settings. The
+     operator goes in the `OPERATOR_IDENTITY_IDS` environment variable
+     ([operator-identity.md](operator-identity.md)).
 
    Ship it (or redeploy after changing only the secrets). To turn test mode
    off, remove `STRIPE_TEST_API_KEY`.
