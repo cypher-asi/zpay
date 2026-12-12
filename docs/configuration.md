@@ -167,7 +167,7 @@ service reads. Set them in Vercel (Production) or, locally, in your shell.
 
 | Variable | Needed | Purpose |
 |---|---|---|
-| `DATABASE_URL` | Yes: the service refuses to start without it | PostgreSQL connection string. The release's migrate step reads a separate copy, the secret `DATABASE_URL` on the GitHub environment `zpay-vercel-production-env`: it must be the direct (no `-pooler` in the host) URL of `zpay_production_db`, never zid's `neondb`, or the step refuses and nothing deploys ([production-migrations.md](production-migrations.md#the-one-setting-only-the-user-can-provide)) |
+| `DATABASE_URL` | Yes: the service refuses to start without it | PostgreSQL connection string, as Vercel's Neon integration set it (store `zpay_production_db`, Postgres database `neondb`, pooled host). zpay swaps a Neon `-pooler` host for its direct host and works only in schema `zpay` (see [Decisions](#decisions)). The release's migrate step reads a separate copy, the secret `DATABASE_URL` on the GitHub environment `zpay-vercel-production-env`, which must name the same database; pooled or unpooled both work ([production-migrations.md](production-migrations.md#the-one-setting-only-the-user-can-provide)) |
 | `STRIPE_API_KEY` | For payments | Live Stripe secret key (or `.secrets/stripe.json`) |
 | `STRIPE_WEBHOOK_SECRET` | For payments | Signing secret of `POST /webhooks/stripe` |
 | `STRIPE_TEST_API_KEY`, `STRIPE_TEST_WEBHOOK_SECRET` | No | The separate Stripe test account (docs/operator-stripe-modes.md) |
@@ -359,6 +359,28 @@ or change what customers are charged or granted:
 
 ## Decisions
 
+- **zpay lives in schema `zpay` of a shared database.** Production's
+  database is the Postgres database `neondb` inside the Vercel Neon store
+  `zpay_production_db`. It also holds zauth's zid (`public.zid_kv` and
+  zid's own `public._sqlx_migrations`, version 1 "create zid kv") and Neon
+  Auth's `neon_auth` schema. zpay keeps every table and its own
+  `_sqlx_migrations` in schema `zpay`, created by the release, and never
+  writes outside it, so neither app's migrator sees the other's records
+  (decided by COO9 over a new database, which needed the user to create it
+  and change both URLs). Every zpay connection (release, Vercel function,
+  service) goes through `z_billing_store::database::connect_options`: it
+  sets `search_path=zpay` at connection start and swaps a Neon `-pooler`
+  host for its direct host, because Neon's pooler refuses that startup
+  option and a session `SET` behind the pooler could leak onto connections
+  zauth shares. The release's guard is based on these facts, not on a
+  database name: it refuses when the session is not in `zpay`, when another
+  schema already records zpay's migrations, or when `zpay._sqlx_migrations`
+  holds another app's records, and every release prints the database, host,
+  user and schema it reached. This replaces the earlier advice (PR #81) to
+  swap the GitHub secret for a direct URL naming a database
+  `zpay_production_db`: that database does not exist, and the secret Vercel's
+  integration produced is correct as it is. See
+  [production-migrations.md](production-migrations.md#zpays-schema-in-a-shared-database).
 - **The operators are an environment variable, an exception to settings in
   code.** The user chose to keep `OPERATOR_IDENTITY_IDS` in the zpay Vercel
   project's environment rather than as a constant in `settings.rs`, so who

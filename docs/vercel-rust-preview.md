@@ -126,7 +126,7 @@ These must hold for every release, automatic or manual. The read-only inspection
    | Secret | `VERCEL_TOKEN` | A Vercel access token that can read the project and create deployments in it. The token in place is restricted: the inspection found it reads the project but not its user or team. That is enough: the CLI's `deploy` command has a fallback for exactly that refusal (403 `team_unauthorized`), and the first automatic release was created with this token. |
    | Secret | `VERCEL_ORG_ID` | The team ID (`team_...`), from **Vercel → Team Settings → General**. |
    | Secret | `VERCEL_PROJECT_ID` | The project ID (`prj_...`), from **Project Settings → General**. |
-   | Secret | `DATABASE_URL` | The direct (unpooled) connection string of the Neon database `zpay_production_db`. The release migrates it before deploying ([production-migrations.md](production-migrations.md)); without it the release stops before deploying. |
+   | Secret | `DATABASE_URL` | The `DATABASE_URL` Vercel's Neon integration set on the zpay project (Neon store `zpay_production_db`, Postgres database `neondb`); pooled or unpooled both work. The release migrates it before deploying ([production-migrations.md](production-migrations.md)); without it the release stops before deploying. |
    | Variable | `VERCEL_PRODUCTION_URL` | The production base URL the health check calls: `https://zpay.zero.tech`. HTTPS, no path. It must not sit behind Vercel Authentication. |
 
    Nothing else is read from GitHub. `GITHUB_TOKEN` is provided automatically with read-only access.
