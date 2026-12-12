@@ -369,9 +369,12 @@ async fn reads_show_only_the_operators_own_account() {
     assert!(evidence.contains("Stripe customer=linked") && !evidence.contains("cus_linked"));
 
     let body: Value = as_operator(act(&app, "live-transactions", false), &z, OPERATOR).await.json();
+    assert_eq!(body["status"], "1 ledger entries", "{body}");
     let evidence = body["evidence"].as_str().unwrap();
     assert!(evidence.contains("purchase +234 cents"));
-    assert!(!evidence.contains("999"), "{evidence}");
+    // Match the member's row by its rendered fields, not a bare "999": each
+    // row starts with a nanosecond timestamp, which can contain "999".
+    assert!(!evidence.contains("+999 cents") && !evidence.contains("balance 999"), "{evidence}");
 
     let body: Value = as_operator(act(&app, "live-readiness", false), &z, OPERATOR).await.json();
     assert_eq!(body["status"], "Not ready: Pro price (live product zpay_plan=pro)");
