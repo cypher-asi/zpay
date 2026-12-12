@@ -193,6 +193,70 @@ not `machine_id:`) back to **#zpay**, along with the step D result (iss, aud,
 ships it. Until then, zpay answers 403 to aura-gateway's tokens. The UUID is
 not a secret; the credential file is.
 
+## 6. Looking up aura-gateway's identity
+
+**Does one exist already?** No record of one exists anywhere we can read,
+so create it with step A. (Checked 2026-12-12.)
+
+- There is no UUID for it in cypher-asi/zpay, on any branch or checkpoint.
+  ENG202 tested on a local Postgres zid-server, not production.
+- cypher-asi/aura-gateway `main` has no zauth settings yet. ENG201's change
+  is unmerged, and its `6e1f6a3c-…` UUID is a test fixture.
+- Nothing in zauth `main` mentions aura-gateway, and production can't have
+  a `SERVICE_CLIENTS` entry, because that code isn't deployed.
+
+Someone could still have created an identity against production, since
+`POST /v1/identity` is public. Without its credential file, though, it is
+useless: the machine key seed exists only in that file, and nobody can sign
+in as it. If no one has an `aura-gateway.credential`, run step A and ignore
+any stray identity.
+
+**zauth can't list identities by name.** There is no list endpoint, CLI
+subcommand or plaintext column for it:
+
+- **API:** `GET /v1/identity/:id` returns the caller's own identity only and
+  answers 404 for any other id. The admin routes (`/v1/admin/*`, for
+  `ADMIN_IDENTITY_IDS`) can disable or enable an identity, revoke token
+  families, rotate keys and manage integrations, but none of them lists
+  identities.
+- **CLI:** `zid-client list-machines` lists the caller's own machines.
+  `zid-server` has only `--generate-key` and `--migrate`.
+- **Database:** every record is a row of `zid_kv(cf, key, value, updated_at)`,
+  and `value` is sealed with `SERVICE_MASTER_KEY`. The name `aura-gateway` is
+  stored only inside sealed values: the machine's `device_name` (with
+  `device_platform` `service`) and the namespace name. SQL can list
+  identity UUIDs, but it can't tell which one is aura-gateway:
+
+  ```sql
+  -- Needs production DATABASE_URL (Neon, in the zauth Vercel project's
+  -- Production env): USER-ONLY. Shows the most recently written identities.
+  SELECT encode(substring(key FROM length(key) - 15), 'hex') AS identity_uuid_hex,
+         updated_at
+  FROM zid_kv
+  WHERE cf = 'identities'
+  ORDER BY updated_at DESC
+  LIMIT 20;
+  ```
+
+  That gives candidates by time only. Confirming one still needs its
+  credential (step D).
+
+**Where the UUID actually comes from:**
+
+| Source | When | Access |
+|---|---|---|
+| The `identity_id:` line printed by step A | At creation; **the only source before registration** | Whoever ran step A |
+| `ZAUTH_IDENTITY_ID=` in `aura-gateway.credential`: `grep ZAUTH_IDENTITY_ID aura-gateway.credential` | Until the file is deleted | Holder of the file (secret file, but this line isn't secret) |
+| `"identity_id"` in `SERVICE_CLIENTS`, zauth Vercel Production env | After step B | USER-ONLY (Vercel production) |
+| `ZAUTH_IDENTITY_ID` in aura-gateway's deployment env | After step C | USER-ONLY |
+| `sub` of a token from `service-token`, or `identity_id` in its JSON | Any time with the credential | Holder of the credential |
+| `AURA_GATEWAY.identity_id` in zpay `crates/z-billing-service/src/settings.rs` | After #zpay sets it | Anyone (public repo) |
+
+If the step A output and the credential file are both lost before step B,
+the UUID can't be recovered in any useful way. Run step A again; the old
+identity can be disabled with `POST /v1/admin/identities/<uuid>/disable` if
+its UUID is known.
+
 ## Who does what
 
 | Step | Who |
