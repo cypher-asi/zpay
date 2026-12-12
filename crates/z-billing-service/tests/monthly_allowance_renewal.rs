@@ -118,7 +118,7 @@ fn once() -> (i64, i64, i64) {
     (credits, 1, credits)
 }
 
-#[sqlx::test(migrations = "../z-billing-store/migrations")]
+#[sqlx::test(migrations = false, fixtures("../../z-billing-store/tests/fixtures/schema.sql"))]
 #[ignore = "requires disposable PostgreSQL"]
 async fn lazy_grant_then_invoice_paid_grants_period_once(db: PgPool) {
     let app = server(&db);
@@ -147,7 +147,7 @@ async fn lazy_grant_then_invoice_paid_grants_period_once(db: PgPool) {
     }
 }
 
-#[sqlx::test(migrations = "../z-billing-store/migrations")]
+#[sqlx::test(migrations = false, fixtures("../../z-billing-store/tests/fixtures/schema.sql"))]
 #[ignore = "requires disposable PostgreSQL"]
 async fn invoice_paid_then_lazy_grant_grants_period_once(db: PgPool) {
     let app = server(&db);
@@ -160,7 +160,7 @@ async fn invoice_paid_then_lazy_grant_grants_period_once(db: PgPool) {
     assert_eq!(allowance(&db, &user).await, once());
 }
 
-#[sqlx::test(migrations = "../z-billing-store/migrations")]
+#[sqlx::test(migrations = false, fixtures("../../z-billing-store/tests/fixtures/schema.sql"))]
 #[ignore = "requires disposable PostgreSQL"]
 async fn duplicate_and_concurrent_deliveries_grant_period_once(db: PgPool) {
     let app = server(&db);

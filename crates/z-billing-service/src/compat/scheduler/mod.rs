@@ -157,7 +157,7 @@ mod tests {
     use super::*;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
-    #[sqlx::test(migrations = "../z-billing-store/migrations")]
+    #[sqlx::test(migrations = false, fixtures("../../../../z-billing-store/tests/fixtures/schema.sql"))]
     #[ignore = "requires disposable PostgreSQL"]
     async fn idle_scheduler_returns_the_reference_envelope(db: sqlx::PgPool) {
         let state = Arc::new(AppState::new(

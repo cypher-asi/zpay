@@ -33,7 +33,7 @@ struct State {
     webhook_events: HashMap<String, String>,
     /// Settled Stripe checkout session ids, global across users.
     checkout_claims: HashMap<String, TransactionId>,
-    /// The billing catalog, seeded like the migration.
+    /// The billing catalog, seeded like the test schema.
     catalog: catalog::CatalogState,
 }
 

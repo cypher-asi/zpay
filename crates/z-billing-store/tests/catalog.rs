@@ -1,6 +1,7 @@
 //! The billing catalog contract, kept by both stores: `MemoryStore` always,
 //! `PgStore` against a disposable PostgreSQL server (`DATABASE_URL`) with
-//! every migration applied, which also checks the migration's seeds.
+//! zpay's test schema (`tests/fixtures/schema.sql`) loaded, which also checks
+//! its catalog seeds.
 use chrono::Utc;
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use sqlx::PgPool;
@@ -50,7 +51,7 @@ fn not_found<T: std::fmt::Debug>(result: z_billing_store::Result<T>) -> &'static
     }
 }
 
-/// The seed rows of migration 0018.
+/// The catalog seed rows of the test schema.
 fn has_the_seeds(catalog: &dyn Catalog) {
     let types: Vec<_> = catalog
         .list_product_types()
@@ -379,25 +380,15 @@ fn memory_store_counts_its_linked_native_records() {
     );
 }
 
-/// A fresh database on the disposable server, with every migration applied.
+/// A fresh database on the disposable server, with zpay's test schema loaded.
 struct TestDb {
     admin: PgPool,
     name: String,
     pool: PgPool,
 }
 
-/// The migration that adds the catalog.
-const CATALOG_MIGRATION: i64 = 18;
-
 impl TestDb {
     async fn new() -> Self {
-        let db = Self::before_catalog().await;
-        db.migrate().await;
-        db
-    }
-
-    /// A database migrated up to, not including, the catalog migration.
-    async fn before_catalog() -> Self {
         let url = std::env::var("DATABASE_URL").expect("DATABASE_URL names a disposable server");
         let admin = PgPool::connect(&url).await.unwrap();
         let name = format!("zpay_catalog_{}", uuid::Uuid::new_v4().simple());
@@ -411,48 +402,11 @@ impl TestDb {
             .connect_with(options.database(&name))
             .await
             .unwrap();
-        let mut earlier = sqlx::migrate!("./migrations");
-        earlier.migrations = earlier
-            .migrations
-            .iter()
-            .filter(|migration| migration.version < CATALOG_MIGRATION)
-            .cloned()
-            .collect::<Vec<_>>()
-            .into();
-        earlier.run(&pool).await.unwrap();
+        sqlx::raw_sql(include_str!("fixtures/schema.sql"))
+            .execute(&pool)
+            .await
+            .unwrap();
         Self { admin, name, pool }
-    }
-
-    /// Apply every remaining migration.
-    async fn migrate(&self) {
-        sqlx::migrate!("./migrations")
-            .run(&self.pool)
-            .await
-            .unwrap();
-    }
-
-    /// A digest of every row of the billing tables that existed before the catalog.
-    async fn existing_rows(&self) -> String {
-        let tables = [
-            "accounts",
-            "credit_transactions",
-            "compat_customers",
-            "compat_subscriptions",
-            "compat_credit_checkouts",
-            "compat_orders",
-            "wilder_packs_autobuys",
-        ];
-        let mut digest = Vec::new();
-        for table in tables {
-            let rows: String = sqlx::query_scalar(&format!(
-                "SELECT coalesce(string_agg(t::text, '|' ORDER BY t::text), '') FROM {table} t"
-            ))
-            .fetch_one(&self.pool)
-            .await
-            .unwrap();
-            digest.push(format!("{table}: {rows}"));
-        }
-        digest.join("\n")
     }
 
     async fn finish(self) {
@@ -479,8 +433,7 @@ async fn postgres_store_keeps_the_catalog_contract() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[ignore = "requires disposable PostgreSQL (DATABASE_URL)"]
 async fn postgres_store_ties_existing_billing_records_to_products() {
-    // The records exist before the catalog migration runs, as in production.
-    let db = TestDb::before_catalog().await;
+    let db = TestDb::new().await;
     let store = PgStore::new(db.pool.clone());
     add_native_records(&store);
     // zOS-compatible records, written the way the compat routes write them.
@@ -496,13 +449,6 @@ async fn postgres_store_ties_existing_billing_records_to_products() {
     ] {
         sqlx::query(statement).execute(&db.pool).await.unwrap();
     }
-    let before = db.existing_rows().await;
-    db.migrate().await;
-    assert_eq!(
-        db.existing_rows().await,
-        before,
-        "0018 leaves existing rows alone"
-    );
     // Unlinked records (Crusader, usage, WILDER, vehicle) are left out.
     assert_eq!(
         catalog(&store).linked_record_counts().unwrap(),

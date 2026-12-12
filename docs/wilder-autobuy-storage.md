@@ -2,7 +2,7 @@
 
 Route reference: `src/routes/wilder-packs-autobuy.ts`, SHA-256 `77b12d2833b6c78eeffd649e0fae17f5ca805d837bd4e0c47ada889fabb408ed`. The owner routes do not execute purchases or start a scheduler.
 
-`crates/z-billing-store/migrations/0012_wilder_autobuys.sql` defines both tables. Use `wilder_packs_autobuys.id` (UUID) for an autobuy and `zero_user_id` (non-null text) for its owner. A WILD-only owner gets a billing identity without creating a Stripe customer. WILD rows carry `packs_per_period`; card rows carry `email`, `stripe_customer_id`, `payment_method_id` and `budget_usd_cents`. Never infer the payment type from a zero budget in the HTTP response.
+The test schema `crates/z-billing-store/tests/fixtures/schema.sql` defines both tables (zpay runs no migrations). Use `wilder_packs_autobuys.id` (UUID) for an autobuy and `zero_user_id` (non-null text) for its owner. A WILD-only owner gets a billing identity without creating a Stripe customer. WILD rows carry `packs_per_period`; card rows carry `email`, `stripe_customer_id`, `payment_method_id` and `budget_usd_cents`. Never infer the payment type from a zero budget in the HTTP response.
 
 Select due work by **both** `status = 'active'` and `next_run_at <= now()`. Owner mutations lock the parent row, so a worker should lock and recheck the current status and due time before claiming work. Paused and cancelled rows retain timestamps but are never due. The partial unique index covers active and paused rows only. A failed row can therefore coexist with another active plan; resuming it cannot displace that plan.
 

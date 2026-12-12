@@ -78,9 +78,9 @@ explains how the two are kept apart and how to turn test mode on.
 
 ## Turning test mode on
 
-1. Apply migration `crates/z-billing-store/migrations/0017_stripe_test_mode.sql`
-   to the database (`sqlx migrate run --source crates/z-billing-store/migrations`).
-   It only creates the two test tables. Live billing doesn't need it.
+1. Create the two test tables (`stripe_test_events` and `stripe_test_customers`, in
+   `crates/z-billing-store/tests/fixtures/schema.sql`) in the database. zpay
+   runs no migrations, so this is done by hand. Live billing doesn't need them.
 2. In the Stripe **test** dashboard, add a webhook endpoint for
    `https://<host>/webhooks/stripe/test` and create the USD 20.00 monthly Pro
    price. Configure the test Customer Portal.

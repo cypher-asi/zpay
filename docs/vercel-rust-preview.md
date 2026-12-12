@@ -20,7 +20,7 @@ The [official Vercel Rust runtime guide](https://vercel.com/docs/functions/runti
 
 The service uses PostgreSQL, zpay's only database; it refuses to start without `DATABASE_URL`. The service's HTTP tests use the store's in-memory `MemoryStore` test double. PostgreSQL keeps billing state outside the process and does not require persistent local disk on the service host. The README requires `DATABASE_URL` for the service and lists additional auth and provider settings. None are needed by the probe.
 
-The adapter requires a pre-migrated PostgreSQL database: it does not run migrations on startup. Its pool is bounded at four connections per function instance, not four across all instances. It starts no background sync worker.
+The adapter requires a PostgreSQL database that already has zpay's tables: zpay runs no migrations ([configuration.md](configuration.md#decisions)). Its pool is bounded at four connections per function instance, not four across all instances. It starts no background sync worker.
 
 ## Local billing adapter check
 
@@ -31,7 +31,7 @@ cargo build --offline --locked -p z-billing-vercel --bin billing
 scripts/test-vercel-bridge.py
 ```
 
-The script pre-migrates a temporary PostgreSQL cluster on a private Unix socket and exercises the loopback bridge with synthetic credentials. Recorded results:
+The script loads the test schema (`crates/z-billing-store/tests/fixtures/schema.sql`) into a temporary PostgreSQL cluster on a private Unix socket and exercises the loopback bridge with synthetic credentials. Recorded results:
 
 | Request | Local result |
 |---|---|
@@ -97,7 +97,7 @@ The prebuilt executable also passed `scripts/test-vercel-bridge.py`. Not verifie
 - **`ci` (Build and test):** runs `scripts/ci-check.sh build` and `scripts/ci-check.sh test`: `cargo build --workspace --all-targets --locked`, `cargo test --workspace --locked` (including `tests/vercel_config.rs`, below), the operator console build, node tests and `operator-app/check-coverage.py`, `cargo build --locked -p z-billing-vercel --bin billing` and `scripts/test-vercel-bridge.py` (the script installs PostgreSQL's server binaries when they are missing). The merge queue runs the same script (`.aura/merge-queue.toml`), so the two can't drift apart: add checks to the script, not to the workflow. It then builds the production output with `scripts/build-vercel-prebuilt.sh` and smoke-tests that executable. On runs for `main` it also uploads the output as a tarball and reports its SHA-256. It uses no secrets. PRs run under `pull_request` (not `pull_request_target`), so they get a read-only token and no environment secrets.
 - **`postgres-tests` (PostgreSQL tests):** calls `.github/workflows/postgres-tests.yml`, which runs every ignored test that needs a disposable PostgreSQL server (`scripts/ci-check.sh postgres`, which the merge queue also runs, against a throwaway local cluster). It is part of the same run so a release can wait for it.
 - **`release-gate`:** runs on `main` only, after both test jobs passed, with no secrets. It lets the run release only if its commit is still the tip of `main`. A push run whose commit has been overtaken is marked "not released" and stops there, green; the newer commit's run releases instead.
-- **`deploy-production`:** runs only when the gate says so, in the GitHub environment `zpay-vercel-production-env`. It checks once more that `main` has not moved, checks that the secrets and variable below are set, downloads the output `ci` built, verifies its SHA-256, migrates the production database with the tested `zpay-migrate` binary ([production-migrations.md](production-migrations.md)) and deploys it with `vercel deploy --prebuilt --prod`. Then it confirms through the Vercel API that the new deployment is READY, was built from this commit and is the one the production host points at (`scripts/inspect-vercel-production.py --confirm-release`), and runs `scripts/check-vercel-health.sh` against the production URL. Pull requests skip it, so PR jobs never load the environment.
+- **`deploy-production`:** runs only when the gate says so, in the GitHub environment `zpay-vercel-production-env`. It checks once more that `main` has not moved, checks that the secrets and variable below are set, downloads the output `ci` built, verifies its SHA-256 and deploys it with `vercel deploy --prebuilt --prod`. Then it confirms through the Vercel API that the new deployment is READY, was built from this commit and is the one the production host points at (`scripts/inspect-vercel-production.py --confirm-release`), and runs `scripts/check-vercel-health.sh` against the production URL. Pull requests skip it, so PR jobs never load the environment.
 
 What this guarantees:
 
@@ -126,7 +126,7 @@ These must hold for every release, automatic or manual. The read-only inspection
    | Secret | `VERCEL_TOKEN` | A Vercel access token that can read the project and create deployments in it. The token in place is restricted: the inspection found it reads the project but not its user or team. That is enough: the CLI's `deploy` command has a fallback for exactly that refusal (403 `team_unauthorized`), and the first automatic release was created with this token. |
    | Secret | `VERCEL_ORG_ID` | The team ID (`team_...`), from **Vercel → Team Settings → General**. |
    | Secret | `VERCEL_PROJECT_ID` | The project ID (`prj_...`), from **Project Settings → General**. |
-   | Secret | `DATABASE_URL` | The `DATABASE_URL` Vercel's Neon integration set on the zpay project (Neon store `zpay_production_db`, Postgres database `neondb`); pooled or unpooled both work. The release migrates it before deploying ([production-migrations.md](production-migrations.md)); without it the release stops before deploying. |
+   | Secret | `DATABASE_URL` | Still checked by `Check release settings` and passed to the placeholder migrate step until the Aura GitHub App can change `ci.yml`; zpay runs no migrations, so nothing uses its value. |
    | Variable | `VERCEL_PRODUCTION_URL` | The production base URL the health check calls: `https://zpay.zero.tech`. HTTPS, no path. It must not sit behind Vercel Authentication. |
 
    Nothing else is read from GitHub. `GITHUB_TOKEN` is provided automatically with read-only access.
@@ -141,13 +141,13 @@ These must hold for every release, automatic or manual. The read-only inspection
    | Git connection | Connected with automatic deployments off, in place | The workflow uploads files and needs no Git connection. |
    | Production domains | Assigned automatically | A new production deployment must take over `zpay.zero.tech`. Vercel turns this off after an Instant Rollback; see "Getting back to the last good deployment". |
    | Production environment variables | `DATABASE_URL` and the other secrets in the README; non-secret settings are code ([configuration.md](configuration.md)) | Read by the function at runtime. The workflow never reads or sets them. A deployment gets the variables that exist when it is created, so a variable added later needs a new release. |
-4. **Database migrations are applied by the release.** The function does not run migrations on startup. `deploy-production` runs the tested `zpay-migrate apply` against the environment secret `DATABASE_URL` before `vercel deploy`: every pending migration in `crates/z-billing-store/migrations` is applied once, tables that exist without a record are adopted, and a failure leaves the database unchanged and deploys nothing. The step prints which migrations production has. When it refuses or fails, it also prints read-only facts about the database it reached (name, shortened host and user, tables and `_sqlx_migrations` rows next to the expected checksums), never the password or URL. Migrations must stay additive. See [production-migrations.md](production-migrations.md).
+4. **No database migrations.** The user chose to remove them for now ([configuration.md](configuration.md#decisions)). Neither the release nor the function creates or changes tables; the production database must already have zpay's tables. Until the Aura GitHub App can push workflow changes, `deploy-production` still has a "Migrate production database" step, which runs the placeholder `zpay-migrate`: it contacts no database and exits 0.
 
 The first automatic release was commit `3922edc` on 2026-12-08 02:25Z ([run 47969940290](https://github.com/cypher-asi/zpay/actions/runs/47969940290)): deployed with the restricted token, promoted to `zpay.zero.tech`, `/health` 200. The function connects to PostgreSQL before it serves anything, so a 200 also means `DATABASE_URL` was present and the database accepted the connection.
 
 Known gaps when automatic releases were switched on, recorded so nobody has to rediscover them:
 
-- **Migration state was unknown.** `DATABASE_URL` is stored in Vercel as a Sensitive variable, which the API never returns, and no earlier deployment of this project had migrated the database. Since [production-migrations.md](production-migrations.md), every release migrates production first and prints its migration state in the deploy log.
+- **No zpay tables are created anywhere.** zpay runs no migrations, so routes that read or write billing tables fail until the production database has them.
 - **The service endpoints let no service in yet.** `POST /v1/usage`, `/v1/usage/batch`, `/v1/usage/quote`, `/v1/usage/check`, and `POST /v1/credits/signup-grant`, `/daily-grant` and `/referral-grant` accept only a zauth access token for the audience `z-billing` whose identity is an allowed service caller. No environment variable is involved. Until aura-gateway's zauth identity is filled into `AURA_GATEWAY` in `crates/z-billing-service/src/settings.rs` and zauth issues it `z-billing` tokens, those calls answer 403 (or 401 without a valid token). See [configuration.md](configuration.md#aura-gateway-calling-zpay).
 - **Preview deployments would use the production database.** One `DATABASE_URL` variable targets both Production and Preview. Previews are switched off, so nothing uses it today. Give Preview its own database before previews are ever turned back on.
 
@@ -187,7 +187,7 @@ Or open **Actions → Vercel production inspection → Run workflow** and choose
 
 The run has two jobs:
 
-- **`self-test`** uses no secrets. It runs `scripts/test-inspect-vercel-production.py`, which points the inspection script at a stub of the Vercel API on `127.0.0.1`. It fails if the script sends anything but GET requests or if any secret-like value planted in the stub's responses shows up in the output. Pull requests that touch the workflow, the two scripts or the migrations run this job only.
+- **`self-test`** uses no secrets. It runs `scripts/test-inspect-vercel-production.py`, which points the inspection script at a stub of the Vercel API on `127.0.0.1`. It fails if the script sends anything but GET requests or if any secret-like value planted in the stub's responses shows up in the output. Pull requests that touch the workflow, or the two scripts run this job only.
 - **`inspect`** runs after it, only for a manual run on `main`, with the secrets and the variable of `zpay-vercel-production-env` (`deployment: false`, so GitHub records no deployment). It runs `scripts/inspect-vercel-production.py` and writes the report to the log and the run summary.
 
 What the report covers:

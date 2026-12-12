@@ -177,7 +177,7 @@ mod tests {
         .unwrap();
     }
 
-    #[sqlx::test(migrations = "../z-billing-store/migrations")]
+    #[sqlx::test(migrations = false, fixtures("../../../../z-billing-store/tests/fixtures/schema.sql"))]
     #[ignore = "requires disposable PostgreSQL"]
     async fn claim_race_locked_row_and_restart(db: PgPool) {
         seed(&db, 90).await;
@@ -223,7 +223,7 @@ mod tests {
         restarted.close().await;
     }
 
-    #[sqlx::test(migrations = "../z-billing-store/migrations")]
+    #[sqlx::test(migrations = false, fixtures("../../../../z-billing-store/tests/fixtures/schema.sql"))]
     #[ignore = "requires disposable PostgreSQL"]
     async fn finish_race_and_state_transitions(db: PgPool) {
         seed(&db, 5).await;

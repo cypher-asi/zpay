@@ -53,7 +53,7 @@ async fn duplicate(app: &TestServer, event: &Value) {
         response.assert_json(&json!({"received":true}));
     }
 }
-#[sqlx::test(migrations = "../z-billing-store/migrations")]
+#[sqlx::test(migrations = false, fixtures("../../z-billing-store/tests/fixtures/schema.sql"))]
 #[ignore = "requires disposable PostgreSQL"]
 async fn invoice_paid_grants_credits_exactly_once(db: PgPool) {
     seed(&db).await;
@@ -78,7 +78,7 @@ async fn invoice_paid_grants_credits_exactly_once(db: PgPool) {
     deliver(&app, &event).await.assert_status_ok();
     assert_eq!(snapshot(&db).await, expected);
 }
-#[sqlx::test(migrations = "../z-billing-store/migrations")]
+#[sqlx::test(migrations = false, fixtures("../../z-billing-store/tests/fixtures/schema.sql"))]
 #[ignore = "requires disposable PostgreSQL"]
 async fn checkout_deduplicates_event_and_session(db: PgPool) {
     let user = seed(&db).await;
@@ -90,7 +90,7 @@ async fn checkout_deduplicates_event_and_session(db: PgPool) {
     deliver(&app, &event).await.assert_status_ok();
     assert_eq!(snapshot(&db).await, (499, false, 1, 3));
 }
-#[sqlx::test(migrations = "../z-billing-store/migrations")]
+#[sqlx::test(migrations = false, fixtures("../../z-billing-store/tests/fixtures/schema.sql"))]
 #[ignore = "requires disposable PostgreSQL"]
 async fn subscription_events_change_no_plan_without_configured_prices(db: PgPool) {
     let user = seed(&db).await;

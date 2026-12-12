@@ -1,5 +1,6 @@
-//! Storage layer for zpay. [`migrate`] brings a database up to the
-//! migrations in `migrations/` (docs/production-migrations.md).
+//! Storage layer for zpay. zpay runs no database migrations; the tables
+//! must already exist (docs/configuration.md, Decisions). Tests load them
+//! from `tests/fixtures/schema.sql`.
 //!
 //! PostgreSQL is zpay's only database. Every backend implements the
 //! [`Store`] trait:
@@ -17,10 +18,8 @@
 #![warn(clippy::pedantic)]
 
 pub mod catalog;
-pub mod database;
 pub mod error;
 pub mod memory;
-pub mod migrate;
 pub mod postgres;
 
 pub use catalog::Catalog;

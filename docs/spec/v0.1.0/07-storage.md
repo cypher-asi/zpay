@@ -13,7 +13,9 @@ The `z-billing-store` crate provides:
   caller-owned `PgConnection`, so a caller can run several operations in one
   database transaction
 - **`MemoryStore`**: an in-process test double (see [MemoryStore](#memorystore))
-- **Migrations**: SQL files in `crates/z-billing-store/migrations/`
+- **Test schema**: `crates/z-billing-store/tests/fixtures/schema.sql`, the
+  tables the store expects, loaded only into disposable test databases. zpay
+  runs no migrations ([configuration.md](../../configuration.md#decisions))
 
 ## Architecture
 
@@ -39,7 +41,7 @@ The `z-billing-store` crate provides:
 
 ## Tables
 
-Migrations create the tables below. Money is `BIGINT` cents; timestamps are
+The store expects the tables below; the test schema creates them. Money is `BIGINT` cents; timestamps are
 `TIMESTAMPTZ`; structured fields (`subscription`, `auto_refill`, usage
 `source`/`metric`, `metadata`) are `JSONB`.
 
@@ -66,7 +68,7 @@ provide the uniqueness that the idempotency rules below rely on.
 
 ### Compatibility and scheduler tables
 
-Later migrations add tables for the payments compatibility API and the Wilder
+Further tables serve the payments compatibility API and the Wilder
 auto-buy scheduler. They are used through the service's own SQL (via
 `Store::payments_pool`), not through the `Store` trait:
 
@@ -77,16 +79,13 @@ auto-buy scheduler. They are used through the service's own SQL (via
 | `wilder_packs_autobuys`, `wilder_packs_autobuy_runs`, `wilder_autobuy_scheduler_claims` | Auto-buy configuration, run history and durable scheduler claims |
 | `stripe_test_events`, `stripe_test_customers`                          | Stripe test-mode records, kept apart from live billing tables |
 
-### Migrations
+### No migrations
 
-- Files live in `crates/z-billing-store/migrations/` and are named
-  `NNNN_description.sql`. The numbering has gaps (there is no `0008` or
-  `0013`).
-- The service embeds them with `sqlx::migrate!("../z-billing-store/migrations")`
-  and runs them against the connection pool at startup, before it serves
-  requests. A migration failure stops startup.
-- Integration tests use `#[sqlx::test(migrations = "../z-billing-store/migrations")]`
-  to get a fresh database per test.
+zpay has no migrations, for now: the user chose to remove them. Neither the
+service nor the release creates or changes tables, so the database must
+already have them. PostgreSQL tests get a fresh database per test with
+`#[sqlx::test(migrations = false, fixtures("<path>/schema.sql"))]` or by
+running the test schema with `sqlx::raw_sql`.
 
 ## Store Trait
 
@@ -284,15 +283,13 @@ message.
 
 ### Initialization
 
-The service builds the pool and migrates before constructing the store:
+The service builds the pool and constructs the store; it runs no migrations:
 
 ```rust
 let pool = sqlx::postgres::PgPoolOptions::new()
     .max_connections(20)
     .connect(database_url)   // DATABASE_URL
     .await?;
-
-sqlx::migrate!("../z-billing-store/migrations").run(&pool).await?;
 
 let store: Arc<dyn Store> = Arc::new(PgStore::new(pool));
 ```
@@ -318,7 +315,7 @@ failing the read.
 use z_billing_store::{PgStore, Store};
 use z_billing_core::{UserId, Account, CreditTransaction};
 
-let store = PgStore::new(pool);   // pool already migrated
+let store = PgStore::new(pool);   // the database already has its tables
 
 // Create an account (no-op if it exists)
 let user_id = UserId::generate();

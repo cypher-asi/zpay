@@ -38,7 +38,7 @@ Z-Billing is a credit-based billing system for the Cypher Ecosystem and Zero Tec
 │  │                                                                      │   │
 │  │   Store trait  ──────▶  PgStore (PostgreSQL via sqlx)               │   │
 │  │                                                                      │   │
-│  │   Tables (sqlx migrations, run at service startup):                  │   │
+│  │   Tables (no migrations; the database must already have them):       │   │
 │  │   • accounts            • credit_transactions                        │   │
 │  │   • usage_events        • processed_webhooks  (+ compat_*)           │   │
 │  └─────────────────────────────────────────────────────────────────────┘   │
