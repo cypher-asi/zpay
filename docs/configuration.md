@@ -167,7 +167,7 @@ service reads. Set them in Vercel (Production) or, locally, in your shell.
 
 | Variable | Needed | Purpose |
 |---|---|---|
-| `DATABASE_URL` | Yes: the service refuses to start without it | PostgreSQL connection string |
+| `DATABASE_URL` | Yes: the service refuses to start without it | PostgreSQL connection string. The release's migrate step reads a separate copy, the secret `DATABASE_URL` on the GitHub environment `zpay-vercel-production-env`: it must be the direct (no `-pooler` in the host) URL of `zpay_production_db`, never zid's `neondb`, or the step refuses and nothing deploys ([production-migrations.md](production-migrations.md#the-one-setting-only-the-user-can-provide)) |
 | `STRIPE_API_KEY` | For payments | Live Stripe secret key (or `.secrets/stripe.json`) |
 | `STRIPE_WEBHOOK_SECRET` | For payments | Signing secret of `POST /webhooks/stripe` |
 | `STRIPE_TEST_API_KEY`, `STRIPE_TEST_WEBHOOK_SECRET` | No | The separate Stripe test account (docs/operator-stripe-modes.md) |
