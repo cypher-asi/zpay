@@ -1,4 +1,4 @@
-//! The billing catalog in memory, seeded like migration `0018_billing_catalog.sql`.
+//! The billing catalog in memory, seeded like the catalog tables in `tests/fixtures/schema.sql`.
 
 use std::collections::BTreeMap;
 
@@ -64,7 +64,7 @@ pub(super) struct CatalogState {
 }
 
 impl Default for CatalogState {
-    /// The migration's seed rows. The seed constants are checked by tests,
+    /// The catalog seed rows. The seed constants are checked by tests,
     /// so the empty fallback is never taken.
     fn default() -> Self {
         Self::seeded().unwrap_or_else(|_| Self::empty())

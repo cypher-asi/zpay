@@ -586,7 +586,7 @@ CAUSES = (
      'the database endpoint is disabled or missing'),
     (r'too many connections|remaining connection slots', 'the database has no free connections'),
     (r'database .{0,80} does not exist|3D000', 'the named database does not exist'),
-    (r'relation .{0,80} does not exist|42P01', 'a table is missing (migrations not applied)'),
+    (r'relation .{0,80} does not exist|42P01', 'a table is missing (zpay runs no migrations; the database lacks its tables)'),
     (r'_sqlx_migrations|migration', 'the log mentions migrations'),
     (r'GLIBC_[0-9.]+.{0,20}not found', 'the binary needs a newer glibc than the runtime has'),
     (r'error while loading shared libraries', 'a shared library is missing in the runtime'),

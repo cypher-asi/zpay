@@ -368,8 +368,8 @@ async fn catalog_api_over_postgres() {
         .connect_with(options.database(&name))
         .await
         .unwrap();
-    sqlx::migrate!("../z-billing-store/migrations")
-        .run(&db)
+    sqlx::raw_sql(include_str!("../../z-billing-store/tests/fixtures/schema.sql"))
+        .execute(&db)
         .await
         .unwrap();
 

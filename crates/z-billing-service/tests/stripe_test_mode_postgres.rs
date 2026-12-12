@@ -78,7 +78,7 @@ async fn test_mode_records_stay_apart_from_live_billing() {
     sqlx::query(&format!("CREATE DATABASE {name}")).execute(&admin).await.unwrap();
     let options: PgConnectOptions = url.parse().unwrap();
     let db = PgPoolOptions::new().max_connections(8).connect_with(options.database(&name)).await.unwrap();
-    sqlx::migrate!("../z-billing-store/migrations").run(&db).await.unwrap();
+    sqlx::raw_sql(include_str!("../../z-billing-store/tests/fixtures/schema.sql")).execute(&db).await.unwrap();
 
     // The page acts on the operator's own account: the zero sign in identity.
     let user: uuid::Uuid = zauth::OPERATOR.parse().unwrap();

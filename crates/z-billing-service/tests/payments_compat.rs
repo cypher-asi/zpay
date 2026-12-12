@@ -66,7 +66,7 @@ async fn report_rejects_usage_key_before_reading_any_events() {
         .assert_status_bad_request();
 }
 
-#[sqlx::test(migrations = "../z-billing-store/migrations")]
+#[sqlx::test(migrations = false, fixtures("../../z-billing-store/tests/fixtures/schema.sql"))]
 #[ignore = "requires disposable PostgreSQL"]
 async fn new_user_has_no_cards_and_cannot_access_anothers_card(db: sqlx::PgPool) {
     use jsonwebtoken::{encode, EncodingKey, Header};
@@ -113,7 +113,7 @@ async fn new_user_has_no_cards_and_cannot_access_anothers_card(db: sqlx::PgPool)
     }
 }
 
-#[sqlx::test(migrations = "../z-billing-store/migrations")]
+#[sqlx::test(migrations = false, fixtures("../../z-billing-store/tests/fixtures/schema.sql"))]
 #[ignore = "requires disposable PostgreSQL"]
 async fn signed_tagged_checkout_is_bound_to_customer_and_settled_once(db: sqlx::PgPool) {
     sqlx::query("INSERT INTO compat_credit_checkouts(session_id,owner_id,credit_units,amount_minor,currency,stripe_customer_id) VALUES ('cs_01','alice',550000,499,'usd','cus_alice')").execute(&db).await.unwrap();
@@ -159,7 +159,7 @@ async fn signed_tagged_checkout_is_bound_to_customer_and_settled_once(db: sqlx::
     assert_eq!(native_count, 0);
 }
 
-#[sqlx::test(migrations = "../z-billing-store/migrations")]
+#[sqlx::test(migrations = false, fixtures("../../z-billing-store/tests/fixtures/schema.sql"))]
 #[ignore = "requires disposable PostgreSQL"]
 async fn top_og_filters_then_limits_and_requires_internal_token(db: sqlx::PgPool) {
     sqlx::query("INSERT INTO compat_customers VALUES ('later','cus_later'),('older','cus_older'),('excluded','cus_no')").execute(&db).await.unwrap();
@@ -185,7 +185,7 @@ async fn top_og_filters_then_limits_and_requires_internal_token(db: sqlx::PgPool
     assert_eq!(data["candidates"][0]["zeroUserId"], "older");
 }
 
-#[sqlx::test(migrations = "../z-billing-store/migrations")]
+#[sqlx::test(migrations = false, fixtures("../../z-billing-store/tests/fixtures/schema.sql"))]
 #[ignore = "requires disposable PostgreSQL"]
 async fn debit_binds_owner_and_replay_returns_current_balance(db: sqlx::PgPool) {
     use jsonwebtoken::{encode, EncodingKey, Header};
@@ -260,7 +260,7 @@ async fn debit_binds_owner_and_replay_returns_current_balance(db: sqlx::PgPool) 
     assert_eq!(bob.json::<serde_json::Value>()["balance"], 9);
 }
 
-#[sqlx::test(migrations = "../z-billing-store/migrations")]
+#[sqlx::test(migrations = false, fixtures("../../z-billing-store/tests/fixtures/schema.sql"))]
 #[ignore = "requires disposable PostgreSQL"]
 async fn subscription_status_never_substitutes_another_product_or_owner(db: sqlx::PgPool) {
     use jsonwebtoken::{encode, EncodingKey, Header};
@@ -405,7 +405,7 @@ async fn scheduler_status_is_a_protected_constant_not_a_provider_check() {
     response.assert_json(&json!({"status":"ok","schedulerEnabled":true}));
 }
 
-#[sqlx::test(migrations = "../z-billing-store/migrations")]
+#[sqlx::test(migrations = false, fixtures("../../z-billing-store/tests/fixtures/schema.sql"))]
 #[ignore = "requires disposable PostgreSQL"]
 async fn signed_paid_order_cannot_overwrite_a_storefront_delivery(db: sqlx::PgPool) {
     let owner: uuid::Uuid = sqlx::query_scalar("INSERT INTO compat_customers(zero_user_id,stripe_customer_id) VALUES ('buyer','cus_buyer') RETURNING billing_id")

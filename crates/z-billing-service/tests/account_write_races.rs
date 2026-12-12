@@ -63,8 +63,8 @@ impl TestDb {
             .connect_with(options.database(&name))
             .await
             .unwrap();
-        sqlx::migrate!("../z-billing-store/migrations")
-            .run(&pool)
+        sqlx::raw_sql(include_str!("../../z-billing-store/tests/fixtures/schema.sql"))
+            .execute(&pool)
             .await
             .unwrap();
         Self { admin, name, pool }

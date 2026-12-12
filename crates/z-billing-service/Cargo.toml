@@ -44,7 +44,7 @@ reqwest = { workspace = true }
 # Authentication
 jsonwebtoken = { workspace = true }
 
-# Database (for PostgreSQL migrations in main.rs)
+# Database
 sqlx = { workspace = true }
 
 # Utilities

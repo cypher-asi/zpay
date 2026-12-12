@@ -291,7 +291,7 @@ mod tests {
         dispatch(s, &event).await
     }
 
-    #[sqlx::test(migrations = "../z-billing-store/migrations")]
+    #[sqlx::test(migrations = false, fixtures("../../../z-billing-store/tests/fixtures/schema.sql"))]
     #[ignore = "requires disposable PostgreSQL"]
     async fn failed_zos_notifications_do_not_roll_back_event(db: sqlx::PgPool) {
         let mock = MockServer::start().await;
@@ -326,7 +326,7 @@ mod tests {
         assert_eq!(mock.received_requests().await.unwrap().len(), 3);
     }
 
-    #[sqlx::test(migrations = "../z-billing-store/migrations")]
+    #[sqlx::test(migrations = false, fixtures("../../../z-billing-store/tests/fixtures/schema.sql"))]
     #[ignore = "requires disposable PostgreSQL"]
     async fn verified_subscription_lifecycle(db: sqlx::PgPool) {
         let mock = MockServer::start().await;

@@ -38,7 +38,7 @@ fn error(res: TestResponse, status: StatusCode, code: &str) {
 fn wild() -> Value {
     json!({"walletAddress":format!("0x{}", "ab".repeat(20)), "frequency":"daily", "paymentType":"wild", "packsPerPeriod":2, "zeroUserId":"bob", "email":"ignored@example.com", "budgetUsdCents":150, "paymentMethodId":"pm_ignored"})
 }
-#[sqlx::test(migrations = "../z-billing-store/migrations")]
+#[sqlx::test(migrations = false, fixtures("../../../../z-billing-store/tests/fixtures/schema.sql"))]
 #[ignore = "requires disposable PostgreSQL"]
 async fn wild_owner_lifecycle(db: sqlx::PgPool) {
     let stripe = MockServer::start().await;
@@ -160,7 +160,7 @@ async fn wild_owner_lifecycle(db: sqlx::PgPool) {
     );
     assert!(stripe.received_requests().await.unwrap().is_empty());
 }
-#[sqlx::test(migrations = "../z-billing-store/migrations")]
+#[sqlx::test(migrations = false, fixtures("../../../../z-billing-store/tests/fixtures/schema.sql"))]
 #[ignore = "requires disposable PostgreSQL"]
 async fn card_create_replace_and_foreign_rejection(db: sqlx::PgPool) {
     let stripe = MockServer::start().await;

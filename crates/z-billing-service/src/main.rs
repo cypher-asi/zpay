@@ -8,7 +8,6 @@ use std::sync::Arc;
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
 use z_billing_service::{anthropic_cost, create_router, AppState, ServiceConfig};
-use z_billing_store::database;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -37,22 +36,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         "Service configuration loaded"
     );
 
+    // zpay runs no migrations: the database must already have its tables
+    // (docs/configuration.md, Decisions).
     tracing::info!("Connecting to PostgreSQL");
-    // zpay works in its own schema of a database other applications share.
     let pool = sqlx::postgres::PgPoolOptions::new()
         .max_connections(20)
-        .connect_with(database::connect_options(database_url)?)
+        .connect(database_url)
         .await?;
-
-    tracing::info!("Running database migrations");
-    let mut conn = pool.acquire().await?;
-    database::verify_session(&mut conn).await?;
-    let report = z_billing_store::migrate::upgrade_in(&mut conn, database::SCHEMA, false).await?;
-    drop(conn);
-    for line in report.to_string().lines() {
-        tracing::info!("{line}");
-    }
-    tracing::info!("Migrations complete");
 
     let store: Arc<dyn z_billing_store::Store> = Arc::new(z_billing_store::PgStore::new(pool));
 

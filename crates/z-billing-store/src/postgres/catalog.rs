@@ -1,4 +1,4 @@
-//! The billing catalog in PostgreSQL (migration `0018_billing_catalog.sql`).
+//! The billing catalog in PostgreSQL (tables in `tests/fixtures/schema.sql`).
 
 use chrono::{DateTime, Utc};
 use sqlx::PgConnection;

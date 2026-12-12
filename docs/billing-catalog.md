@@ -20,7 +20,7 @@ erDiagram
     billing_product_links }o..o{ existing_billing_records : "selects by source + key"
 ```
 
-Code: migration `crates/z-billing-store/migrations/0018_billing_catalog.sql`,
+Code: tables in `crates/z-billing-store/tests/fixtures/schema.sql` (the test schema; zpay runs no migrations),
 store `crates/z-billing-store/src/catalog.rs` (the `Catalog` trait, reached
 through `Store::catalog()`, implemented by `PgStore` and `MemoryStore`), HTTP
 `crates/z-billing-service/src/handlers/catalog.rs`.
@@ -113,14 +113,14 @@ write is logged with the operator's identity.
 `0018` creates four tables and seeds them; it does not alter, lock or add
 triggers to any existing table, and nothing that existed before reads the new
 tables, so existing API behaviour does not change whether or not it has been
-applied. Like every migration, the release applies it to production before
-deploying (see [production-migrations.md](production-migrations.md)). Until
-then the catalog routes answer 500. The seeds use `ON CONFLICT DO NOTHING`.
+applied. zpay runs no migrations ([configuration.md](configuration.md#decisions)),
+so nothing creates these tables in production; until they exist the catalog
+routes answer 500. The seeds use `ON CONFLICT DO NOTHING`.
 
 ## Decisions
 
 These are the choices made when the catalog was built. Each can be changed
-later with an additive migration.
+later with an additive schema change.
 
 1. **Links, not new columns on billing tables.** Existing records are tied to
    products through `billing_product_links`, keyed by the discriminator each
@@ -133,7 +133,7 @@ later with an additive migration.
    `POST /operator/api/catalog/product-types`, with no deploy.
 3. **Link sources are a fixed list.** A new source needs code that knows where
    its records live, so the list is a CHECK constraint and a Rust enum, changed
-   together in a migration.
+   together with the schema.
 4. **A product has one type.** Wilder Packs bought once and Wilder Packs bought
    on a schedule are two products (`wilder-packs`, one_time;
    `wilder-packs-autobuy`, auto_buy), so a record's product also tells its type.

@@ -567,7 +567,7 @@ mod tests {
     use super::*;
     use serde_json::json;
 
-    #[sqlx::test(migrations = "../z-billing-store/migrations")]
+    #[sqlx::test(migrations = false, fixtures("../../../z-billing-store/tests/fixtures/schema.sql"))]
     #[ignore = "requires disposable PostgreSQL"]
     async fn concurrent_spend_and_replay(db: PgPool) {
         assert_eq!(balance(&db, "alice").await.unwrap(), 0);
@@ -808,7 +808,7 @@ mod tests {
         }
     }
 
-    #[sqlx::test(migrations = "../z-billing-store/migrations")]
+    #[sqlx::test(migrations = false, fixtures("../../../z-billing-store/tests/fixtures/schema.sql"))]
     #[ignore = "requires disposable PostgreSQL"]
     async fn history_is_owner_scoped_and_only_fulfillment_changes_balance(db: PgPool) {
         let state = Arc::new(AppState::new(
@@ -886,7 +886,7 @@ mod tests {
 
     // Run explicitly with an isolated local Postgres DATABASE_URL. No Stripe
     // credentials, requests or external payment infrastructure are involved.
-    #[sqlx::test(migrations = "../z-billing-store/migrations")]
+    #[sqlx::test(migrations = false, fixtures("../../../z-billing-store/tests/fixtures/schema.sql"))]
     #[ignore = "requires disposable PostgreSQL"]
     async fn concurrent_replay_and_cross_checkout_reuse(db: PgPool) {
         let q = Tier {

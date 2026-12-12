@@ -1,7 +1,7 @@
 //! Caller-owned transactions commit or roll back receipts and grants together.
 use z_billing_core::{Account, CreditTransaction, UserId};
 use z_billing_store::postgres::conn;
-#[sqlx::test(migrations = "./migrations")]
+#[sqlx::test(migrations = false, fixtures("fixtures/schema.sql"))]
 #[ignore = "requires disposable PostgreSQL"]
 async fn receipts_and_grants_share_transaction(db: sqlx::PgPool) {
     let id = UserId::generate();

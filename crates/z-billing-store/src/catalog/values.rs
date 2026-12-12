@@ -1,5 +1,5 @@
 //! Validated catalog values. Each is parsed once, at the boundary, and stored
-//! in the same form; the rules match the CHECK constraints of migration 0018.
+//! in the same form; the rules match the CHECK constraints of the catalog tables.
 
 use std::fmt;
 

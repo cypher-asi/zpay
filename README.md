@@ -115,7 +115,7 @@ PostgreSQL database with three tables:
 
 Atomic operations: credit deduction uses `SELECT ... FOR UPDATE` row locking within a PostgreSQL transaction to prevent overdraft.
 
-Migrations live in `crates/z-billing-store/migrations`. Every release applies pending ones to production with `zpay-migrate` before it deploys; see [docs/production-migrations.md](docs/production-migrations.md), which also covers adding a migration.
+zpay runs no database migrations: the user chose to remove them for now, so neither a release nor the service creates tables, and the database must already have them ([docs/configuration.md](docs/configuration.md#decisions)). The tables the store code expects are in `crates/z-billing-store/tests/fixtures/schema.sql`, which the PostgreSQL tests load into their disposable databases.
 
 ### PostgreSQL tests
 

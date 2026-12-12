@@ -140,7 +140,7 @@ mod tests {
         Mock, MockServer, ResponseTemplate,
     };
 
-    #[sqlx::test(migrations = "../z-billing-store/migrations")]
+    #[sqlx::test(migrations = false, fixtures("../../../z-billing-store/tests/fixtures/schema.sql"))]
     #[ignore = "requires disposable PostgreSQL"]
     async fn concurrent_requests_share_one_customer(pool: sqlx::PgPool) {
         let mock = MockServer::start().await;
@@ -192,7 +192,7 @@ mod tests {
     /// Many owners, each requested several times at once, so the inserts of
     /// one owner's racing requests overlap inside PostgreSQL. Every fourth
     /// owner starts as a WILD-only row without a Stripe customer.
-    #[sqlx::test(migrations = "../z-billing-store/migrations")]
+    #[sqlx::test(migrations = false, fixtures("../../../z-billing-store/tests/fixtures/schema.sql"))]
     #[ignore = "requires disposable PostgreSQL"]
     async fn racing_requests_for_many_owners_all_succeed(pool: sqlx::PgPool) {
         const OWNERS: usize = 200;
