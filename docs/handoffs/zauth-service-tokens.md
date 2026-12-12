@@ -37,7 +37,7 @@ git cherry-pick 853ce18 a4db522
 
 ENG184's own PR text for `853ce18` is `PR.md` on
 `aura/zauth-oauth-pkce-handoff-eng184` (head `6256f46`) of the same zpay repo.
-You can land both commits in one entry or in two, PKCE first.
+Land both commits together as **one #zauth queue entry** (see Decisions).
 
 ## 2. What it does
 
@@ -269,9 +269,16 @@ its UUID is known.
 | D: token check | User (needs the credential) |
 | Set `AURA_GATEWAY.identity_id` in zpay | #zpay member, once the UUID is posted |
 
-## Open questions
+## Decisions
 
-- Does any #zauth member have write access to cypher-asi/zauth to rerun the
-  production job, or is Vercel's Redeploy button the user's only route?
-- Should `853ce18` (PKCE) land as its own entry first, as ENG184 intended, or
-  together with `a4db522`? Both work. One entry is simpler.
+Made by COO9 (#zpay coordinator); change them in #zauth if needed.
+
+- **One queue entry.** `853ce18` (PKCE) and `a4db522` (service tokens) land
+  together as a single #zauth merge queue entry, cherry-picked in that order.
+- **Redeploy after `SERVICE_CLIENTS`.** If a #zauth member can rerun the
+  "Vercel production" job, use that (step B). If none can, the user clicks
+  Redeploy on the latest production deployment in Vercel after setting
+  `SERVICE_CLIENTS`.
+- **Looking up the identity.** zauth has no way to list identities or find
+  one by name (section 6). The `identity_id:` line printed by
+  `create-service-identity` is the only source of aura-gateway's UUID.
