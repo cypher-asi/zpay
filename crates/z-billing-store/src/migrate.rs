@@ -18,6 +18,11 @@
 //! Nothing is ever dropped, and existing rows are only changed by the
 //! migrations' own SQL. Records use sqlx's table and checksums, so
 //! `sqlx::migrate!().run()` accepts the result.
+//!
+//! [`upgrade_in`] does the same in a named schema, created when missing, with
+//! that schema's own `_sqlx_migrations`. Production uses it with
+//! [`crate::database::SCHEMA`], because zpay's database is shared with other
+//! applications' schemas and ledgers.
 
 mod catalog;
 pub mod diagnosis;
@@ -221,6 +226,17 @@ pub enum UpgradeError {
         /// What the database held, for the log.
         diagnosis: Box<Diagnosis>,
     },
+    /// Another schema's `_sqlx_migrations` already records zpay's migrations,
+    /// so zpay's data lives there; a second, empty copy is not started.
+    #[error("schema {found_in} already records zpay's migrations ({}) in its _sqlx_migrations, so zpay's data is there and not in schema {schema}; refusing to start a second copy in {schema}", version_list(.versions))]
+    RecordedElsewhere {
+        /// The schema the upgrade was asked to work in.
+        schema: String,
+        /// The schema whose ledger holds zpay's records.
+        found_in: String,
+        /// The zpay versions recorded there.
+        versions: Vec<i64>,
+    },
     /// The upgraded schema still lacks part of the reference schema.
     #[error("after the upgrade the schema still lacks: {}", list(.missing))]
     Unverified {
@@ -255,6 +271,14 @@ fn describe_refusal(refusal: &Refusal) -> String {
     }
 }
 
+fn version_list(versions: &[i64]) -> String {
+    versions
+        .iter()
+        .map(|v| format!("{v:04}"))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
 fn list(facts: &[Fact]) -> String {
     facts
         .iter()
@@ -284,6 +308,32 @@ pub async fn upgrade(conn: &mut PgConnection, dry_run: bool) -> Result<Report, U
     upgrade_with(conn, MIGRATOR.migrations.as_ref(), dry_run).await
 }
 
+/// Upgrade `schema` to every migration of [`MIGRATOR`], creating the schema
+/// if it does not exist. Its records go to `schema._sqlx_migrations`, so the
+/// database may hold other applications' schemas and ledgers; nothing outside
+/// `schema` is written. Production uses [`crate::database::SCHEMA`].
+///
+/// Refuses ([`UpgradeError::RecordedElsewhere`]) when another schema's
+/// `_sqlx_migrations` already records one of these migrations: zpay's data is
+/// there, and an empty second copy would split it.
+///
+/// # Errors
+///
+/// As [`upgrade`].
+pub async fn upgrade_in(
+    conn: &mut PgConnection,
+    schema: &str,
+    dry_run: bool,
+) -> Result<Report, UpgradeError> {
+    run(
+        conn,
+        MIGRATOR.migrations.as_ref(),
+        Target::Named(schema),
+        dry_run,
+    )
+    .await
+}
+
 /// [`upgrade`] with an explicit list of migrations, sorted by version.
 ///
 /// # Errors
@@ -294,11 +344,29 @@ pub async fn upgrade_with(
     migrations: &[Migration],
     dry_run: bool,
 ) -> Result<Report, UpgradeError> {
+    run(conn, migrations, Target::Current, dry_run).await
+}
+
+/// Which schema an upgrade works in.
+#[derive(Debug, Clone, Copy)]
+enum Target<'a> {
+    /// The connection's current schema, which must exist.
+    Current,
+    /// This schema, created when missing.
+    Named(&'a str),
+}
+
+async fn run(
+    conn: &mut PgConnection,
+    migrations: &[Migration],
+    target: Target<'_>,
+    dry_run: bool,
+) -> Result<Report, UpgradeError> {
     let mut tx = conn
         .begin()
         .await
         .map_err(database("begin the upgrade transaction"))?;
-    let schema = prepare(&mut tx).await?;
+    let schema = prepare(&mut tx, target, migrations).await?;
     let records = read_records(&mut tx).await?;
     if let Some((&version, _)) = records.iter().find(|(_, r)| !r.success) {
         return Err(UpgradeError::RecordedAsFailed { version });
@@ -378,21 +446,19 @@ pub async fn upgrade_with(
     })
 }
 
-/// Set the transaction up: lock timeout, search path, advisory lock and record table.
-/// Returns the schema being upgraded.
-async fn prepare(tx: &mut Transaction<'_, Postgres>) -> Result<String, UpgradeError> {
+/// Set the transaction up: lock timeout, advisory lock, schema, search path
+/// and record table. Returns the schema being upgraded.
+async fn prepare(
+    tx: &mut Transaction<'_, Postgres>,
+    target: Target<'_>,
+    migrations: &[Migration],
+) -> Result<String, UpgradeError> {
     execute(
         tx,
         &format!("SET LOCAL lock_timeout = '{LOCK_TIMEOUT}'"),
         "set the lock timeout",
     )
     .await?;
-    let schema: Option<String> = sqlx::query_scalar("SELECT current_schema()::text")
-        .fetch_one(&mut **tx)
-        .await
-        .map_err(database("read the current schema"))?;
-    let schema = schema.ok_or(UpgradeError::NoSchema)?;
-    set_search_path(tx, &schema).await?;
     let name: String = sqlx::query_scalar("SELECT current_database()::text")
         .fetch_one(&mut **tx)
         .await
@@ -404,8 +470,97 @@ async fn prepare(tx: &mut Transaction<'_, Postgres>) -> Result<String, UpgradeEr
         .map_err(database(
             "take the migration lock (another upgrade may be running)",
         ))?;
+    let schema = match target {
+        Target::Current => {
+            let schema: Option<String> = sqlx::query_scalar("SELECT current_schema()::text")
+                .fetch_one(&mut **tx)
+                .await
+                .map_err(database("read the current schema"))?;
+            schema.ok_or(UpgradeError::NoSchema)?
+        }
+        Target::Named(schema) => {
+            refuse_records_elsewhere(tx, schema, migrations).await?;
+            execute(
+                tx,
+                &format!("CREATE SCHEMA IF NOT EXISTS {}", quote_ident(schema)),
+                &format!("create schema {schema} (needs CREATE on the database)"),
+            )
+            .await?;
+            schema.to_owned()
+        }
+    };
+    set_search_path(tx, &schema).await?;
     execute(tx, CREATE_RECORD_TABLE, "create _sqlx_migrations").await?;
     Ok(schema)
+}
+
+/// Fail when a `_sqlx_migrations` outside `schema` records one of
+/// `migrations` (same version and checksum). Ledgers this role cannot read,
+/// or that are not sqlx's shape, cannot hold zpay's records and are skipped.
+async fn refuse_records_elsewhere(
+    tx: &mut Transaction<'_, Postgres>,
+    schema: &str,
+    migrations: &[Migration],
+) -> Result<(), UpgradeError> {
+    let ledgers: Vec<String> = sqlx::query_scalar(
+        "SELECT n.nspname::text FROM pg_catalog.pg_class c \
+         JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace \
+         WHERE c.relname = '_sqlx_migrations' AND c.relkind IN ('r', 'p') \
+           AND n.nspname <> $1 AND has_table_privilege(c.oid, 'SELECT') \
+         ORDER BY 1",
+    )
+    .bind(schema)
+    .fetch_all(&mut **tx)
+    .await
+    .map_err(database("look for migration ledgers in other schemas"))?;
+    for found_in in ledgers {
+        let versions = zpay_versions_in(tx, &found_in, migrations).await?;
+        if !versions.is_empty() {
+            return Err(UpgradeError::RecordedElsewhere {
+                schema: schema.to_owned(),
+                found_in,
+                versions,
+            });
+        }
+    }
+    Ok(())
+}
+
+/// The versions of `migrations` that `ledger._sqlx_migrations` records with
+/// their checksum. A ledger that cannot be read counts as recording none.
+async fn zpay_versions_in(
+    tx: &mut Transaction<'_, Postgres>,
+    ledger: &str,
+    migrations: &[Migration],
+) -> Result<Vec<i64>, UpgradeError> {
+    execute(
+        tx,
+        "SAVEPOINT zpay_migrate_ledger",
+        "open the ledger savepoint",
+    )
+    .await?;
+    let rows: Result<Vec<(i64, Vec<u8>)>, sqlx::Error> = sqlx::query_as(&format!(
+        "SELECT version, checksum FROM {}._sqlx_migrations",
+        quote_ident(ledger)
+    ))
+    .fetch_all(&mut **tx)
+    .await;
+    let closing = if rows.is_ok() {
+        "RELEASE SAVEPOINT zpay_migrate_ledger"
+    } else {
+        "ROLLBACK TO SAVEPOINT zpay_migrate_ledger"
+    };
+    execute(tx, closing, "close the ledger savepoint").await?;
+    Ok(rows
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|(version, checksum)| {
+            migrations
+                .iter()
+                .any(|m| m.version == *version && m.checksum.as_ref() == checksum.as_slice())
+        })
+        .map(|(version, _)| version)
+        .collect())
 }
 
 async fn execute(

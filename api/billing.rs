@@ -15,9 +15,12 @@ async fn main() -> Result<(), Error> {
         .database_url
         .as_deref()
         .ok_or("billing function requires DATABASE_URL")?;
+    // A Neon pooled host becomes its direct host, and every session works in
+    // schema `zpay`: the database is shared with zauth's and Neon Auth's tables.
+    let options = z_billing_store::database::connect_options(database_url)?;
     let pool = PgPoolOptions::new()
         .max_connections(4)
-        .connect(database_url)
+        .connect_with(options)
         .await
         .map_err(|error| {
             tracing::error!(%error, "billing function cannot reach PostgreSQL");

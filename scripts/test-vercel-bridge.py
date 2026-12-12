@@ -133,8 +133,11 @@ def smoke(tmp):
             pidfile = data/'postmaster.pid'
             return pidfile.exists() and pidfile.read_text().rstrip().endswith('\nready')
         wait_for(db, db_ready)
+        # zpay's tables live in schema zpay, where the function's connections
+        # look (z_billing_store::database); see docs/production-migrations.md.
+        run(*psql, '-c', 'CREATE SCHEMA zpay')
         for migration in sorted((ROOT/'crates/z-billing-store/migrations').glob('*.sql')):
-            run(*psql, '-1', '-f', migration)
+            run(*psql, '-1', '-c', 'SET search_path TO zpay', '-f', migration)
         with socket.socket() as probe:
             probe.bind(('127.0.0.1', 0))
             port = probe.getsockname()[1]
@@ -152,7 +155,7 @@ def smoke(tmp):
                         and f'pid={bridge.pid},' in listeners[0])
             wait_for(bridge, bridge_ready)
             commit = exercise(port, secret, token, lambda: run(*psql, '-c',
-                              'SELECT event_id, source FROM processed_webhooks'))
+                              'SELECT event_id, source FROM zpay.processed_webhooks'))
             expect(bridge.poll(), None)
             print(f'PASS: billing pid {bridge.pid} on 127.0.0.1:{port}; health 200 (commit {commit}), missing 404, '
                   'scheduler disabled 503; signed 200, modified signature 400, replay 200; one stripe receipt')

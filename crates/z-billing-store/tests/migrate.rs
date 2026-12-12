@@ -8,6 +8,7 @@ use std::collections::BTreeSet;
 use sqlx::migrate::{Migration, MigrationType, Migrator};
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use sqlx::{Connection, PgConnection, PgPool};
+use z_billing_store::database;
 use z_billing_store::migrate::{
     self, diagnosis::ChecksumMatch, inspect::Records, plan::Refusal, snapshot, Action, Fact,
     RecordState, Report, UpgradeError, MIGRATOR,
@@ -725,11 +726,167 @@ fn run_binary(url: &str) -> std::process::Output {
         .unwrap()
 }
 
+/// A connection as production opens one: `search_path` is `zpay`.
+async fn connect_as_zpay(db: &TestDb) -> PgConnection {
+    let options = database::connect_options(&url_for(&db.name)).unwrap();
+    PgConnection::connect_with(&options).await.unwrap()
+}
+
+async fn schema_exists(db: &TestDb, schema: &str) -> bool {
+    sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = $1)")
+        .bind(schema)
+        .fetch_one(&db.pool)
+        .await
+        .unwrap()
+}
+
+/// Production's database (run 49022168857): zauth's zid has
+/// `public._sqlx_migrations` with its own version 1 and `public.zid_kv`, and
+/// Neon Auth has a schema of its own. zpay migrates into schema `zpay` with
+/// its own ledger and leaves everything else exactly as it was.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "requires disposable PostgreSQL (DATABASE_URL)"]
+async fn zpay_gets_its_own_schema_next_to_another_apps_ledger() {
+    let db = TestDb::new().await;
+    db.run_with_sqlx(another_apps_history()).await;
+    db.execute(
+        "INSERT INTO users VALUES (1, 'someone@example.test');
+         CREATE SCHEMA neon_auth;
+         CREATE TABLE neon_auth.users_sync (id TEXT PRIMARY KEY);
+         INSERT INTO neon_auth.users_sync VALUES ('u1');",
+    )
+    .await;
+    let public_before = db.facts().await;
+    let records_before = record_rows(&db).await;
+    let users: String = "SELECT string_agg(t::text, '|') FROM users t".into();
+    let users_before: String = sqlx::query_scalar(&users)
+        .fetch_one(&db.pool)
+        .await
+        .unwrap();
+
+    let mut conn = connect_as_zpay(&db).await;
+    database::verify_session(&mut conn).await.unwrap();
+    let report = migrate::upgrade_in(&mut conn, database::SCHEMA, false)
+        .await
+        .unwrap();
+    assert_eq!(report.schema, "zpay");
+    assert_eq!(
+        actions(&report),
+        expect(&[], &Action::Applied, &Action::Applied)
+    );
+    assert!(
+        report.unknown_records.is_empty(),
+        "zid's record is not zpay's"
+    );
+
+    let zpay_facts = snapshot(&mut db.connect().await, "zpay").await.unwrap();
+    assert_eq!(zpay_facts, expected_facts().await);
+    assert_eq!(db.facts().await, public_before, "public is untouched");
+    assert_eq!(
+        record_rows(&db).await,
+        records_before,
+        "zid's ledger is untouched"
+    );
+    let users_after: String = sqlx::query_scalar(&users)
+        .fetch_one(&db.pool)
+        .await
+        .unwrap();
+    assert_eq!(users_after, users_before);
+    let neon_auth: i64 = sqlx::query_scalar("SELECT count(*) FROM neon_auth.users_sync")
+        .fetch_one(&db.pool)
+        .await
+        .unwrap();
+    assert_eq!(neon_auth, 1);
+
+    let again = migrate::upgrade_in(&mut conn, database::SCHEMA, false)
+        .await
+        .unwrap();
+    assert_eq!(
+        actions(&again),
+        expect(&[], &Action::AlreadyRecorded, &Action::AlreadyRecorded)
+    );
+    assert!(migrate::status(&mut conn).await.unwrap().is_current());
+    drop(conn);
+
+    // Both migrators keep accepting their own ledgers.
+    let zpay_pool = PgPoolOptions::new()
+        .max_connections(1)
+        .connect_with(database::connect_options(&url_for(&db.name)).unwrap())
+        .await
+        .unwrap();
+    MIGRATOR.run(&zpay_pool).await.unwrap();
+    zpay_pool.close().await;
+    db.run_with_sqlx(another_apps_history()).await;
+    db.finish().await;
+}
+
+/// If zpay's migrations are already recorded in another schema, zpay's data
+/// is there: the upgrade refuses to start an empty second copy and creates
+/// nothing.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "requires disposable PostgreSQL (DATABASE_URL)"]
+async fn zpay_records_in_another_schema_are_refused() {
+    let db = TestDb::new().await;
+    db.upgrade().await.unwrap();
+    let before = db.facts().await;
+
+    let error = migrate::upgrade_in(&mut connect_as_zpay(&db).await, database::SCHEMA, false)
+        .await
+        .unwrap_err();
+    match &error {
+        UpgradeError::RecordedElsewhere {
+            schema,
+            found_in,
+            versions,
+        } => {
+            assert_eq!((schema.as_str(), found_in.as_str()), ("zpay", "public"));
+            assert_eq!(versions, &all_versions());
+        }
+        other => panic!("expected RecordedElsewhere, got {other}"),
+    }
+    assert!(
+        error
+            .to_string()
+            .starts_with("schema public already records zpay's migrations (0001, 0002, "),
+        "{error}"
+    );
+    assert!(!schema_exists(&db, "zpay").await, "nothing was created");
+    assert_eq!(db.facts().await, before);
+    db.finish().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "requires disposable PostgreSQL (DATABASE_URL)"]
+async fn a_session_without_zpays_search_path_is_caught() {
+    let db = TestDb::new().await;
+    let error = database::verify_session(&mut db.connect().await)
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(&error, database::SessionError::SearchPath { found } if found.contains("public")),
+        "{error}"
+    );
+    database::verify_session(&mut connect_as_zpay(&db).await)
+        .await
+        .unwrap();
+    db.finish().await;
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[ignore = "requires disposable PostgreSQL (DATABASE_URL)"]
 async fn the_binary_prints_diagnostics_on_refusal_and_no_secrets() {
+    // Another application's ledger inside schema zpay itself.
     let db = TestDb::new().await;
-    db.run_with_sqlx(another_apps_history()).await;
+    db.execute("CREATE SCHEMA zpay").await;
+    let zpay_pool = PgPoolOptions::new()
+        .max_connections(1)
+        .connect_with(database::connect_options(&url_for(&db.name)).unwrap())
+        .await
+        .unwrap();
+    let mut other: Migrator = sqlx::migrate!("./migrations");
+    other.migrations = another_apps_history().into();
+    other.run(&zpay_pool).await.unwrap();
+    zpay_pool.close().await;
     let url = url_for(&db.name);
 
     let output = run_binary(&url);
@@ -756,22 +913,50 @@ async fn the_binary_prints_diagnostics_on_refusal_and_no_secrets() {
         lines[header + 2].starts_with(&format!("  database {}, user ", db.name)),
         "{stderr}"
     );
-    assert!(stderr.contains("  tables in public (2): _sqlx_migrations, users"));
+    assert!(
+        stderr.contains("  tables in zpay (2): _sqlx_migrations, users"),
+        "{stderr}"
+    );
     assert!(stderr.contains("this build expects 0001 create accounts"));
     assert!(!stderr.contains(&url), "the URL is never printed");
     if let Some(password) = url_password(&url).filter(|p| p.len() >= 3) {
         assert!(!stderr.contains(&password), "the password is never printed");
     }
     assert!(lines.iter().all(|line| !line.starts_with("::")));
-    assert_eq!(db.facts().await.len(), 4, "users: table, two columns, key");
+    assert!(!db.has_record_table().await, "public is untouched");
     db.finish().await;
 
-    // A run that succeeds prints no diagnostics.
-    let fresh = TestDb::new().await;
-    let output = run_binary(&url_for(&fresh.name));
-    assert!(output.status.success());
-    assert_eq!(String::from_utf8_lossy(&output.stderr), "");
+    // Production's state: another app's ledger in public. The run succeeds
+    // in schema zpay, says where, and prints no diagnostics.
+    let shared = TestDb::new().await;
+    shared.run_with_sqlx(another_apps_history()).await;
+    let records = record_rows(&shared).await;
+    let output = run_binary(&url_for(&shared.name));
+    let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+    assert!(output.status.success(), "{stderr}");
+    assert_eq!(stderr, "");
     let stdout = String::from_utf8(output.stdout).unwrap();
     assert!(!stdout.contains("diagnostics"), "{stdout}");
-    fresh.finish().await;
+    let reached = stdout
+        .lines()
+        .find(|line| line.starts_with("reached "))
+        .expect("the line naming the database reached");
+    assert!(
+        reached.starts_with(&format!("reached database {} on host ", shared.name)),
+        "{reached}"
+    );
+    assert!(reached.ends_with(", schema zpay"), "{reached}");
+    assert!(
+        stdout.contains(&format!(
+            "schema zpay: {n} of {n} migrations recorded",
+            n = MIGRATOR.iter().count()
+        )),
+        "{stdout}"
+    );
+    assert_eq!(
+        record_rows(&shared).await,
+        records,
+        "zid's ledger is untouched"
+    );
+    shared.finish().await;
 }

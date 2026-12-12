@@ -7,9 +7,17 @@
 //! zpay-migrate status           read _sqlx_migrations only (read-only transaction)
 //! ```
 //!
-//! The URL is never printed. Under GitHub Actions its host, user and password
-//! are masked before anything else is written, in case a server error quotes
-//! one of them.
+//! The URL is never printed. Under GitHub Actions its host (and the direct
+//! host derived from a Neon pooled one), user and password are masked before
+//! anything else is written, in case a server error quotes one of them.
+//!
+//! zpay's tables and records live in the schema `zpay`
+//! (`z_billing_store::database`). The tool connects with
+//! `database::connect_options`, so a Neon pooled host is replaced by its
+//! direct host and the session's `search_path` is `zpay`. Before changing
+//! anything it checks that the server applied that `search_path`, then
+//! upgrades with `migrate::upgrade_in`. A successful run first prints which
+//! database, host, user and schema it reached.
 //!
 //! When a run fails it prints, on stderr after the error, read-only facts
 //! about the database it reached (`migrate::inspect`): the shortened host
@@ -21,6 +29,7 @@ use std::process::ExitCode;
 
 use sqlx::postgres::PgConnectOptions;
 use sqlx::{ConnectOptions, Connection, PgConnection};
+use z_billing_store::database::{self, SCHEMA};
 use z_billing_store::migrate::{self, inspect};
 
 const USAGE: &str =
@@ -75,10 +84,8 @@ async fn main() -> ExitCode {
 }
 
 async fn run(command: Command, url: &str) -> Result<String, String> {
-    // The URL parser's errors do not quote the URL; keep it that way.
-    let options: PgConnectOptions = url
-        .parse()
-        .map_err(|error| format!("DATABASE_URL is not a valid PostgreSQL URL ({error})"))?;
+    let options =
+        database::connect_options(url).map_err(|error| format!("DATABASE_URL: {error}"))?;
     let mut conn = match options.connect().await {
         Ok(conn) => conn,
         Err(error) => {
@@ -88,25 +95,62 @@ async fn run(command: Command, url: &str) -> Result<String, String> {
             ))
         }
     };
-    let output = match command {
-        Command::Apply { dry_run } => migrate::upgrade(&mut conn, dry_run)
-            .await
-            .map(|report| report.to_string()),
-        Command::Status => migrate::status(&mut conn)
-            .await
-            .map(|status| status.to_string()),
+    let output = match database::verify_session(&mut conn).await {
+        Ok(()) => execute(command, &mut conn, &options, url).await,
+        Err(error) => Err(error.to_string()),
     };
     let output = match output {
         Ok(output) => Ok(output),
-        Err(error) => Err(format!(
-            "{}\n{}",
-            failure_message(&error),
+        Err(message) => Err(format!(
+            "{message}\n{}",
             diagnostics(&mut conn, &options).await
         )),
     };
     // Closing politely is best effort; the result is already decided.
     let _ = conn.close().await;
     output
+}
+
+/// Run `command` on a connection whose session resolves names in [`SCHEMA`].
+async fn execute(
+    command: Command,
+    conn: &mut PgConnection,
+    options: &PgConnectOptions,
+    url: &str,
+) -> Result<String, String> {
+    let output = match command {
+        Command::Apply { dry_run } => migrate::upgrade_in(conn, SCHEMA, dry_run)
+            .await
+            .map(|report| report.to_string()),
+        Command::Status => migrate::status(conn).await.map(|status| status.to_string()),
+    };
+    let output = output.map_err(|error| failure_message(&error))?;
+    let reached = reached(conn, options, url).await;
+    Ok(format!("{reached}\n{output}"))
+}
+
+/// One line naming the database, host, user and schema the run worked in.
+async fn reached(conn: &mut PgConnection, options: &PgConnectOptions, url: &str) -> String {
+    let names: Result<(String, String), sqlx::Error> =
+        sqlx::query_as("SELECT current_database()::text, current_user::text")
+            .fetch_one(&mut *conn)
+            .await;
+    let (database, user) = names.map_or_else(
+        |_| ("(unreadable)".to_owned(), "(unreadable)".to_owned()),
+        |(database, user)| (inspect::escape(&database), inspect::shorten(&user)),
+    );
+    let host = inspect::shorten_host(options.get_host());
+    let route = match url.parse::<PgConnectOptions>() {
+        Ok(given) if given.get_host() != options.get_host() => format!(
+            "direct; DATABASE_URL names the Neon pooler {}, so its direct endpoint was used",
+            inspect::shorten_host(given.get_host())
+        ),
+        _ => "as DATABASE_URL names it".to_owned(),
+    };
+    format!(
+        "reached database {database} on host {host}, port {} ({route}), user {user}, schema {SCHEMA}",
+        options.get_port()
+    )
 }
 
 const UNREACHED_HEADER: &str =
@@ -126,7 +170,7 @@ async fn diagnostics(conn: &mut PgConnection, options: &PgConnectOptions) -> Str
         ),
     };
     format!(
-        "{DIAGNOSTICS_HEADER}\n  host {}, port {} (from DATABASE_URL, host shortened)\n{}",
+        "{DIAGNOSTICS_HEADER}\n  host {}, port {} (from DATABASE_URL, a Neon pooler swapped for its direct host; shortened)\n{}",
         inspect::shorten_host(options.get_host()),
         options.get_port(),
         facts.trim_end()
@@ -171,6 +215,7 @@ fn url_secrets(url: &str) -> Vec<String> {
     for host in hosts.split(',') {
         let name = host.rsplit_once(':').map_or(host, |(name, _)| name);
         parts.push(name.to_owned());
+        parts.extend(database::neon_direct_host(name));
     }
     let mut secrets: Vec<String> = parts
         .iter()
@@ -241,6 +286,22 @@ mod tests {
             );
         }
         assert!(!secrets.iter().any(|s| s.contains("zpay_production_db")));
+    }
+
+    #[test]
+    fn masks_the_direct_host_of_a_neon_pooler() {
+        let secrets = url_secrets(
+            "postgresql://neondb_owner:pw1234@ep-cool-1-pooler.c-12.us-east-1.aws.neon.tech/neondb?sslmode=require",
+        );
+        for expected in [
+            "ep-cool-1-pooler.c-12.us-east-1.aws.neon.tech",
+            "ep-cool-1.c-12.us-east-1.aws.neon.tech",
+        ] {
+            assert!(
+                secrets.contains(&expected.to_owned()),
+                "{expected} in {secrets:?}"
+            );
+        }
     }
 
     #[test]
