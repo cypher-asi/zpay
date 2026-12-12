@@ -1,8 +1,9 @@
 //! Non-secret settings, kept in code.
 //!
-//! zpay reads only secrets from the environment (Stripe keys and webhook
+//! zpay reads secrets from the environment (Stripe keys and webhook
 //! secrets, `DATABASE_URL`, internal tokens; see
-//! [`crate::config`]). Everything else is a constant here, reviewed and
+//! [`crate::config`]), plus the operator list `OPERATOR_IDENTITY_IDS`.
+//! Everything else is a constant here, reviewed and
 //! deployed like any other code change.
 //!
 //! - [`PRODUCTION`] is what <https://zpay.zero.tech> runs. Every build uses it
@@ -13,8 +14,12 @@
 //!
 //! Each field names the setting it replaces (the former environment variable);
 //! logs and error messages still use those names. A value marked
-//! `PLACEHOLDER` is unknown: it keeps its feature off (no operator) until
-//! someone with the real value fills it in.
+//! `PLACEHOLDER` is unknown: it keeps its feature off until someone with the
+//! real value fills it in.
+//!
+//! One exception, chosen by the user: the operators are the environment
+//! variable `OPERATOR_IDENTITY_IDS`, not a constant here
+//! ([`crate::operator_access`]).
 //!
 //! No Stripe id is kept here: [`STRIPE_PLANS`] names each plan, and the
 //! service finds the plan's product and price in Stripe itself
@@ -47,9 +52,6 @@ pub struct Settings {
     pub auth_issuer: Option<&'static str>,
     /// `AUTH_AUDIENCE`: expected `aud` of zero sign in tokens.
     pub auth_audience: &'static str,
-    /// `OPERATOR_IDENTITY_IDS`: zero sign in identity UUIDs allowed to use the
-    /// operator console. Empty means nobody.
-    pub operator_identity_ids: &'static [&'static str],
     /// The services allowed to call the service endpoints (`/v1/usage/*`,
     /// `/v1/credits/*-grant`) with a zauth token for `auth_audience`. Empty
     /// means no service. Replaces the `ZPAY_API_KEY` shared secret.
@@ -146,9 +148,8 @@ pub const PRODUCTION: Settings = Settings {
     auth_base_url: "https://zauth.zero.tech",
     auth_issuer: None,
     auth_audience: "z-billing",
-    // PLACEHOLDER: the operators' zero sign in identity UUIDs. Empty means
-    // nobody may use the operator console.
-    operator_identity_ids: &[],
+    // The operators are not a setting: the user keeps them in the
+    // `OPERATOR_IDENTITY_IDS` environment variable (`crate::operator_access`).
     service_callers: &[AURA_GATEWAY],
     zero_sign_in_redirect: REDIRECT_SIGN_IN_OFF,
     // zpay itself serves /checkout/success, /checkout/cancelled and the
@@ -192,14 +193,22 @@ mod tests {
     use crate::service_access::ServiceCallers;
     use crate::sign_in_redirect::RedirectSignInConfig;
 
+    /// Operators come only from the environment: no settings constant can
+    /// grant anyone the operator console.
+    #[test]
+    fn settings_grant_no_operator() {
+        for settings in [&PRODUCTION, &LOCAL] {
+            assert_eq!(
+                ServiceConfig::from_settings(settings, false).operator_grants,
+                OperatorGrants::default()
+            );
+        }
+    }
+
     /// Every value in a settings constant passes the checks the service
     /// applies at startup, so a typo fails here instead of switching a
     /// feature off in production.
     fn assert_valid(settings: &Settings, name: &str) {
-        assert!(
-            OperatorGrants::parse(&settings.operator_identity_ids.join(",")).is_ok(),
-            "{name}: operator_identity_ids"
-        );
         assert!(
             ServiceCallers::parse(settings.service_callers).is_ok(),
             "{name}: service_callers"

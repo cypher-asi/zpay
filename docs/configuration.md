@@ -2,7 +2,9 @@
 
 zpay keeps its non-secret settings as constants in
 [`crates/z-billing-service/src/settings.rs`](../crates/z-billing-service/src/settings.rs).
-Only secrets are environment variables. Changing a setting is a code change:
+Only secrets are environment variables, plus one exception the user chose:
+the operator list `OPERATOR_IDENTITY_IDS`
+([below](#operator-identities-operator_identity_ids)). Changing a setting is a code change:
 it is reviewed, tested (`settings::tests` checks every constant the way the
 service does at startup) and deployed with the next green commit on `main`.
 
@@ -31,7 +33,6 @@ operator console's readiness check still use them.
 | `AUTH_BASE_URL` | `auth_base_url` | `https://zauth.zero.tech` | zauth serves its API on the sign-in origin (`vercel.json` routes everything to `zid-server`); `GET https://zauth.zero.tech/.well-known/jwks.json` answers with zauth's Ed25519 key. |
 | `AUTH_ISSUER` | `auth_issuer` | `None` (= `AUTH_BASE_URL`) | zauth's production `JWT_ISSUER` is not in any repo; see "Still unknown". |
 | `AUTH_AUDIENCE` | `auth_audience` | `z-billing` | zpay's token audience (docs/operator-identity.md). |
-| `OPERATOR_IDENTITY_IDS` | `operator_identity_ids` | **PLACEHOLDER** `[]`: nobody is an operator | Only the user knows who operates billing. |
 | Service callers (replaces the `ZPAY_API_KEY` secret) | `service_callers` | `[AURA_GATEWAY]`, with `AURA_GATEWAY.identity_id` **PLACEHOLDER** `None`: no service gets in | aura-gateway is the only service that calls zpay; its zauth identity does not exist yet (see [aura-gateway: calling zpay](#aura-gateway-calling-zpay)). |
 | `ZERO_SIGN_IN_*` | `zero_sign_in_redirect` | Off | zauth does not serve `/oauth/authorize` yet. The agreed values are ready in `ZAUTH_REDIRECT_SIGN_IN` (`https://zauth.zero.tech/oauth/authorize`, `zpay-operator`, `https://zpay.zero.tech/operator/api/sign-in/callback`); switch it on when zauth ships the flow. |
 | `FRONTEND_URL` | `frontend_url` | `https://zpay.zero.tech` | zpay's public URL; zpay serves the Checkout return pages `/checkout/success` and `/checkout/cancelled` and the Customer Portal return page `/portal/returned` itself. |
@@ -43,9 +44,11 @@ operator console's readiness check still use them.
 | `MAX_BODY_BYTES` | `max_body_bytes` | 1 MiB | The previous default. |
 | `REQUEST_TIMEOUT_SECONDS` | `request_timeout_seconds` | 30 | The previous default. |
 
+The operators are not in this table: they are the environment variable
+`OPERATOR_IDENTITY_IDS` ([Operator identities](#operator-identities-operator_identity_ids)).
+
 ### What a placeholder does
 
-- **No operators:** every operator console and catalog write route answers 403.
 - **No service caller identity:** every service endpoint (`/v1/usage/*`,
   `/v1/credits/*-grant`) answers 403 to a valid zauth token and 401 to
   anything else. Before this change they answered 401 in production too,
@@ -138,10 +141,29 @@ If subscribers still pay for Pro on a product that isn't tagged `pro`, tag
 that product `og_pro` (or name it `OG Pro`). Otherwise their next
 subscription update reads as Mortal.
 
+## Operator identities (`OPERATOR_IDENTITY_IDS`)
+
+The one non-secret setting read from the environment (see
+[Decisions](#decisions)). It lists the zero sign in identity UUIDs allowed
+to use the operator console, separated by commas; spaces around entries are
+ignored. Set it in the Vercel project's environment (Production) or,
+locally, in your shell. It is read once when an instance starts, so a change
+reaches production with the next deployment (or a redeploy).
+
+| Value | Result |
+|---|---|
+| Unset or empty | Nobody is an operator: every operator console and catalog write route answers 403. A warning is logged at startup. |
+| One or more UUIDs | Those identities are operators (once their zero sign in session checks out). |
+| Any entry that is not a UUID (or a value that is not Unicode) | The whole list is refused and **nobody** is an operator. The service still starts, so billing keeps working, and logs the error `OPERATOR_IDENTITY_IDS is invalid; nobody may use the operator console`, naming the bad entry, at startup and again on every refused operator request. |
+
+Production's operator is set in the zpay Vercel project, not in this
+repository. Revoking an operator: remove the UUID from the variable and
+redeploy.
+
 ## Secret environment variables
 
-These are the only variables the service reads. Set them in Vercel
-(Production) or, locally, in your shell.
+These, with `OPERATOR_IDENTITY_IDS` above, are the only variables the
+service reads. Set them in Vercel (Production) or, locally, in your shell.
 
 | Variable | Needed | Purpose |
 |---|---|---|
@@ -337,6 +359,16 @@ or change what customers are charged or granted:
 
 ## Decisions
 
+- **The operators are an environment variable, an exception to settings in
+  code.** The user chose to keep `OPERATOR_IDENTITY_IDS` in the zpay Vercel
+  project's environment rather than as a constant in `settings.rs`, so who
+  operates billing can change without a code change and no operator identity
+  is committed to the repository. It is the only non-secret setting read from
+  the environment; every other setting stays in code. Unset or empty means
+  nobody. A malformed value fails closed (nobody, not "everybody" and not
+  "the valid entries"), is logged as an error naming the bad entry, and does
+  not stop the service from starting: refusing to start over the operator
+  list would take customer billing and Stripe webhooks down with the console.
 - **zauth is the only way a service gets in; no backdoor between services.**
   zpay used to let in any request whose `X-API-Key` matched `ZPAY_API_KEY`
   (or `SERVICE_API_KEY`). A shared secret like that is a second, weaker door

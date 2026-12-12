@@ -1,12 +1,13 @@
 //! Operator permission: who may use the operator console.
 //!
 //! An operator is a caller with a verified, active zero sign in session whose
-//! identity is listed in the `OPERATOR_IDENTITY_IDS` setting
-//! (`crate::settings`). The grant lives only in the server's code: token
-//! claims (`scope`, `capabilities`), account plan and anything the browser
-//! sends never grant it.
+//! identity is listed in the `OPERATOR_IDENTITY_IDS` environment variable of
+//! the deployment. The grant lives only on the server: token claims (`scope`,
+//! `capabilities`), account plan and anything the browser sends never grant
+//! it.
 
 use std::collections::HashSet;
+use std::env::VarError;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -20,56 +21,112 @@ use uuid::Uuid;
 use crate::state::AppState;
 use crate::zero_sign_in::VerifyError;
 
+/// The environment variable that lists the operators.
+pub const OPERATOR_IDENTITY_IDS: &str = "OPERATOR_IDENTITY_IDS";
+
 /// The zero sign in identities granted operator access in this environment.
 ///
-/// Empty means nobody is an operator.
+/// Empty means nobody is an operator. Grants built from an invalid value are
+/// empty too and remember why ([`Self::invalid`]), so the failure stays
+/// visible after startup.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct OperatorGrants {
     identities: HashSet<Uuid>,
+    invalid: Option<InvalidOperatorIds>,
 }
 
-/// An `OPERATOR_IDENTITY_IDS` entry that is not a UUID.
+/// Why an `OPERATOR_IDENTITY_IDS` value was refused.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-#[error("operator identity {0:?} is not a UUID")]
-pub struct InvalidOperatorId(pub String);
+pub enum InvalidOperatorIds {
+    /// An entry is not a UUID.
+    #[error("operator identity {0:?} is not a UUID")]
+    NotAUuid(String),
+    /// The variable is set but is not valid Unicode.
+    #[error("the value is not valid Unicode")]
+    NotUnicode,
+}
 
 impl OperatorGrants {
-    /// Parse a comma-separated list of identity UUIDs. Blank entries are skipped.
-    pub fn parse(raw: &str) -> Result<Self, InvalidOperatorId> {
+    /// Parse a comma-separated list of identity UUIDs. Blank entries are
+    /// skipped, so an empty value grants nobody. Any entry that is not a UUID
+    /// refuses the whole list.
+    pub fn parse(raw: &str) -> Result<Self, InvalidOperatorIds> {
         let identities = raw
             .split(',')
             .map(str::trim)
             .filter(|entry| !entry.is_empty())
-            .map(|entry| Uuid::parse_str(entry).map_err(|_| InvalidOperatorId(entry.to_owned())))
+            .map(|entry| {
+                Uuid::parse_str(entry).map_err(|_| InvalidOperatorIds::NotAUuid(entry.to_owned()))
+            })
             .collect::<Result<_, _>>()?;
-        Ok(Self { identities })
-    }
-
-    /// Grants from the `OPERATOR_IDENTITY_IDS` value. Unset grants nobody; an
-    /// invalid entry is logged and grants nobody, so a typo never widens access.
-    #[must_use]
-    pub fn from_env_value(raw: Option<&str>) -> Self {
-        let Some(raw) = raw else {
-            return Self::default();
-        };
-        Self::parse(raw).unwrap_or_else(|error| {
-            tracing::error!(%error, "OPERATOR_IDENTITY_IDS is invalid; no operator is authorized");
-            Self::default()
+        Ok(Self {
+            identities,
+            invalid: None,
         })
     }
 
-    /// Grants from the `OPERATOR_IDENTITY_IDS` setting (`crate::settings`).
-    /// An invalid entry is logged and grants nobody, so a typo never widens
-    /// access.
+    /// Grants from the `OPERATOR_IDENTITY_IDS` environment variable.
     #[must_use]
-    pub fn from_ids(ids: &[&str]) -> Self {
-        Self::from_env_value(Some(&ids.join(",")))
+    pub fn from_env() -> Self {
+        Self::from_env_var(std::env::var(OPERATOR_IDENTITY_IDS))
+    }
+
+    /// Grants from a read of `OPERATOR_IDENTITY_IDS`. Unset or empty grants
+    /// nobody. An invalid value grants nobody, is logged as an error and is
+    /// kept in [`Self::invalid`], so a typo never widens access.
+    #[must_use]
+    pub fn from_env_var(value: Result<String, VarError>) -> Self {
+        let parsed = match value {
+            Ok(raw) => Self::parse(&raw),
+            Err(VarError::NotPresent) => Ok(Self::default()),
+            Err(VarError::NotUnicode(_)) => Err(InvalidOperatorIds::NotUnicode),
+        };
+        match parsed {
+            Ok(grants) => {
+                if grants.identities.is_empty() {
+                    tracing::warn!("{OPERATOR_IDENTITY_IDS} is not set; nobody may use the operator console");
+                }
+                grants
+            }
+            Err(error) => {
+                tracing::error!(%error, "{OPERATOR_IDENTITY_IDS} is invalid; nobody may use the operator console");
+                Self {
+                    identities: HashSet::new(),
+                    invalid: Some(error),
+                }
+            }
+        }
+    }
+
+    /// Grants from an `OPERATOR_IDENTITY_IDS` value, as [`Self::from_env_var`]
+    /// reads it: `None` is unset.
+    #[must_use]
+    pub fn from_env_value(raw: Option<&str>) -> Self {
+        Self::from_env_var(raw.map(str::to_owned).ok_or(VarError::NotPresent))
+    }
+
+    /// Why the configured value was refused, if it was.
+    #[must_use]
+    pub fn invalid(&self) -> Option<&InvalidOperatorIds> {
+        self.invalid.as_ref()
     }
 
     /// Whether `identity_id` holds the operator grant.
     #[must_use]
     pub fn allows(&self, identity_id: Uuid) -> bool {
         self.identities.contains(&identity_id)
+    }
+
+    /// When the operator list itself is invalid, log that as an error, so the
+    /// cause of a refusal is in the logs of every refused request and not
+    /// only at startup.
+    pub(crate) fn log_if_invalid(&self) {
+        if let Some(error) = &self.invalid {
+            tracing::error!(
+                %error,
+                "{OPERATOR_IDENTITY_IDS} is invalid; nobody may use the operator console"
+            );
+        }
     }
 }
 
@@ -152,7 +209,9 @@ impl FromRequestParts<Arc<AppState>> for Operator {
     ) -> Result<Self, OperatorRejection> {
         let token = request_token(&parts.headers).ok_or(OperatorRejection::NotSignedIn)?;
         let signed_in = state.zero_sign_in.verify(token, unix_now()).await?;
-        if !state.config.operator_grants.allows(signed_in.identity_id) {
+        let grants = &state.config.operator_grants;
+        if !grants.allows(signed_in.identity_id) {
+            grants.log_if_invalid();
             tracing::info!(identity_id = %signed_in.identity_id, "signed in without an operator grant");
             return Err(OperatorRejection::NotAnOperator);
         }
@@ -212,20 +271,55 @@ mod tests {
     }
 
     #[test]
-    fn missing_or_invalid_grants_authorize_nobody() {
+    fn missing_or_empty_grants_authorize_nobody_without_error() {
         let a: Uuid = A.parse().unwrap();
-        for raw in [
-            None,
-            Some(""),
-            Some(&format!("{A},not-a-uuid") as &str),
-            Some("auth0|x"),
+        for value in [
+            Err(VarError::NotPresent),
+            Ok(String::new()),
+            Ok(" , ".to_owned()),
         ] {
-            assert!(!OperatorGrants::from_env_value(raw).allows(a), "{raw:?}");
+            let grants = OperatorGrants::from_env_var(value.clone());
+            assert!(!grants.allows(a), "{value:?}");
+            assert_eq!(grants.invalid(), None, "{value:?}");
+        }
+    }
+
+    #[test]
+    fn invalid_grants_authorize_nobody_and_say_why() {
+        let a: Uuid = A.parse().unwrap();
+        let cases = [
+            (
+                Ok(format!("{A},not-a-uuid")),
+                InvalidOperatorIds::NotAUuid("not-a-uuid".into()),
+            ),
+            (Ok("auth0|x".to_owned()), InvalidOperatorIds::NotAUuid("auth0|x".into())),
+            (
+                Ok(format!("{A};{B}")),
+                InvalidOperatorIds::NotAUuid(format!("{A};{B}")),
+            ),
+            (
+                Err(VarError::NotUnicode(std::ffi::OsString::from("x"))),
+                InvalidOperatorIds::NotUnicode,
+            ),
+        ];
+        for (value, expected) in cases {
+            let grants = OperatorGrants::from_env_var(value.clone());
+            assert!(!grants.allows(a), "{value:?}");
+            assert_eq!(grants.invalid(), Some(&expected), "{value:?}");
         }
         assert_eq!(
             OperatorGrants::parse("x"),
-            Err(InvalidOperatorId("x".into()))
+            Err(InvalidOperatorIds::NotAUuid("x".into()))
         );
+    }
+
+    #[test]
+    fn env_value_grants_the_listed_identities() {
+        let grants = OperatorGrants::from_env_value(Some(A));
+        assert!(grants.allows(A.parse().unwrap()));
+        assert!(!grants.allows(B.parse().unwrap()));
+        assert_eq!(grants.invalid(), None);
+        assert_eq!(OperatorGrants::from_env_value(None), OperatorGrants::default());
     }
 
     type Pairs<'a> = &'a [(header::HeaderName, &'a str)];

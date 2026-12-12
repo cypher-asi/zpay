@@ -201,6 +201,7 @@ async fn verified(state: &AppState, token: String) -> Result<Granted, Failure> {
             VerifyError::Unavailable => Failure::Unavailable,
         })?;
     if !state.config.operator_grants.allows(signed_in.identity_id) {
+        state.config.operator_grants.log_if_invalid();
         return Err(Failure::NotAnOperator(signed_in.identity_id));
     }
     Ok(Granted {

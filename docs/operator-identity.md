@@ -7,7 +7,7 @@ from two independent checks:
 1. **Identity: zero sign in.** The caller presents a zero sign in access token,
    and zpay verifies it.
 2. **Permission: the operator grant.** The verified identity must be listed in
-   zpay's own `OPERATOR_IDENTITY_IDS` for this environment.
+   the `OPERATOR_IDENTITY_IDS` environment variable of this deployment.
 
 Signing in never makes someone an operator by itself, and nothing in the token
 (`scope`, `capabilities`), the account's plan or the browser can grant it.
@@ -79,36 +79,43 @@ routes that accepted them before; this change does not touch those routes.
 
 ## How the operator grant works
 
-`OPERATOR_IDENTITY_IDS` is a list of zero sign in identity UUIDs, a constant
-in `crates/z-billing-service/src/settings.rs` (see
-[configuration.md](configuration.md)):
+`OPERATOR_IDENTITY_IDS` is an environment variable: zero sign in identity
+UUIDs separated by commas. It is the one non-secret setting kept in the
+environment, by the user's choice (see
+[configuration.md](configuration.md#operator-identities-operator_identity_ids)
+and its Decisions). In production it is set in the zpay Vercel project
+(Production environment):
 
-```rust
-operator_identity_ids: &["3f1c...-....", "9a2b...-...."],
+```text
+OPERATOR_IDENTITY_IDS=3f1c...-....,9a2b...-....
 ```
 
-- Empty (production's placeholder until the user names the operators):
-  nobody is an operator; every signed-in caller gets 403.
-- Any entry that is not a UUID: the whole list is refused and logged, and
-  nobody is an operator, so a typo can never widen access.
-- Revoking: remove the identity and ship the change. Revoking the person's zero sign
+- Unset or empty: nobody is an operator; every signed-in caller gets 403.
+- Any entry that is not a UUID: the whole list is refused and nobody is an
+  operator, so a typo can never widen access. The service still starts and
+  logs the error `OPERATOR_IDENTITY_IDS is invalid; nobody may use the
+  operator console` (naming the bad entry) at startup and on every refused
+  operator request.
+- The value is read when an instance starts: a change in Vercel takes effect
+  with the next deployment or a redeploy.
+- Revoking: remove the identity and redeploy. Revoking the person's zero sign
   in session also locks them out at the next check, because every check
   introspects the session.
-- Scope: production and preview deployments use `PRODUCTION`'s list, local
-  `local-dev` runs use `LOCAL`'s, and tests set their own.
+- Scope: each deployment uses its own environment's value; tests build their
+  grants directly. Nothing in `settings.rs` grants operator access.
 
 ## Settings
 
-All but `AUTH_COOKIE_SECRET` are constants in `settings.rs`
-([configuration.md](configuration.md)); `AUTH_COOKIE_SECRET` is a secret
-environment variable.
+All but `AUTH_COOKIE_SECRET` and `OPERATOR_IDENTITY_IDS` are constants in
+`settings.rs` ([configuration.md](configuration.md)); those two are
+environment variables (`AUTH_COOKIE_SECRET` is a secret).
 
 | Setting | Production | Purpose |
 |---|---|---|
 | `AUTH_BASE_URL` | `https://zauth.zero.tech` | Where zero sign in (zauth) serves `/.well-known/jwks.json` and `/v1/auth/introspect` |
 | `AUTH_ISSUER` | `AUTH_BASE_URL` | Expected `iss`; must equal zauth's `JWT_ISSUER` |
 | `AUTH_AUDIENCE` | `z-billing` | Expected entry in `aud`; must match zauth's `JWT_AUDIENCE`; never `zero-vault` |
-| `OPERATOR_IDENTITY_IDS` | none (nobody), placeholder | Operator grant: zero sign in identity UUIDs |
+| `OPERATOR_IDENTITY_IDS` (environment) | set in the zpay Vercel project | Operator grant: zero sign in identity UUIDs |
 | `AUTH_COOKIE_SECRET` (secret) | as set | Not used for operator sessions; only for the existing zOS HS256 routes |
 | `ZERO_SIGN_IN_AUTHORIZE_URL`, `ZERO_SIGN_IN_CLIENT_ID`, `ZERO_SIGN_IN_REDIRECT_URI` | off (prepared in `ZAUTH_REDIRECT_SIGN_IN`) | zauth's authorize page, `zpay-operator`, and `https://zpay.zero.tech/operator/api/sign-in/callback`; all three turn on "Continue with zero sign in" ([operator-sign-in.md](operator-sign-in.md#cross-site-sign-in-the-redirect-flow)) |
 | `ZERO_SIGN_IN_TOKEN_URL` | `AUTH_BASE_URL/v1/oauth/token` | Where the redirect sign-in exchanges its code |
@@ -127,8 +134,10 @@ console stays locked.
    refused here.
 3. **Token lifetime of 900 seconds or less** (zauth's default
    `ACCESS_TOKEN_EXPIRY_SECONDS`).
-4. **`OPERATOR_IDENTITY_IDS`** in `settings.rs` with the identity UUIDs of the people who should
-   operate billing.
+4. **`OPERATOR_IDENTITY_IDS`** in the zpay Vercel project's environment
+   with the identity UUIDs of the people who should operate billing. The
+   user has set it; it takes effect from the first deployment after this
+   setting moved back to the environment.
 
 The token reaches zpay.zero.tech through `POST /operator/api/session` (a
 bearer token exchanged for an `HttpOnly` `access_token` cookie) or the

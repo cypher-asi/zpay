@@ -151,13 +151,14 @@ What the zero sign in side has to provide:
 ## Settings
 
 `STRIPE_API_KEY` and `STRIPE_WEBHOOK_SECRET` are secret environment
-variables. Everything else here is a constant in
-`crates/z-billing-service/src/settings.rs`; [configuration.md](configuration.md)
-has the production values.
+variables, and `OPERATOR_IDENTITY_IDS` is a (non-secret) environment
+variable ([operator-identity.md](operator-identity.md)). Everything else here
+is a constant in `crates/z-billing-service/src/settings.rs`;
+[configuration.md](configuration.md) has the production values.
 
 | Setting | Needed for | If missing |
 |---|---|---|
-| `OPERATOR_IDENTITY_IDS` | Any operator access | Everyone gets 403 |
+| `OPERATOR_IDENTITY_IDS` | Any operator access | Everyone gets 403 (also when any entry is not a UUID) |
 | `AUTH_BASE_URL`, `AUTH_ISSUER`, `AUTH_AUDIENCE` | Verifying tokens | 401 or 503; the console stays locked |
 | `ZERO_SIGN_IN_AUTHORIZE_URL`, `ZERO_SIGN_IN_CLIENT_ID`, `ZERO_SIGN_IN_REDIRECT_URI` (`ZERO_SIGN_IN_TOKEN_URL` optional) | The redirect sign-in | Off: the token form only |
 | `STRIPE_API_KEY` (live key) | All live writes | 503 `live_stripe_unavailable` |
