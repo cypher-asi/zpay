@@ -106,6 +106,19 @@ lock, but DDL belongs on a direct connection. The environment only allows
 is rotated, update this secret along with the Vercel variable. Otherwise the
 next release fails at the migrate step and nothing is deployed.
 
+Check two things in the string before saving it:
+
+- **The database is `zpay_production_db`.** The path after the host names the
+  database (`.../zpay_production_db?sslmode=require`). Neon's Connect dialog
+  defaults to `neondb`, which on this branch is zid's database: its
+  `_sqlx_migrations` holds zid's own version 1. A secret that names it makes
+  the migrate step refuse with a checksum mismatch on 0001, change nothing and
+  deploy nothing (runs 48931120079 and 49012458095).
+- **The host is direct.** The host must not contain `-pooler`
+  (`ep-xxx.<region>.aws.neon.tech`, not `ep-xxx-pooler.<region>.aws.neon.tech`).
+  The step prints the shortened host and the database name it reached, so the
+  deploy log shows which string the secret holds.
+
 ## Seeing which migrations production has
 
 - **Deploy log.** The "Migrate production database" step prints one line per
