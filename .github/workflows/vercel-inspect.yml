@@ -23,7 +23,7 @@ on:
       - .github/workflows/vercel-inspect.yml
       - scripts/inspect-vercel-production.py
       - scripts/test-inspect-vercel-production.py
-      - crates/zpay-store/migrations/**
+      - crates/z-billing-store/migrations/**
 
 permissions:
   contents: read
