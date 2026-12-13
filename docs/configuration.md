@@ -253,10 +253,14 @@ never send one with less than 30 seconds left. The credential aura-gateway
 holds is its own signing key for zauth, not anything zpay knows.
 
 **How aura-gateway gets a token (zauth service clients).** zauth's change is
-on branch `aura/zauth-service-tokens-handoff-eng202` of this repo: the zauth
-commit on top of zauth's OAuth/PKCE commit, plus a `PR.md` commit that stays
-out of zauth. The branch never goes to zpay `main`. zauth's own description
-is its `docs/integration/service-clients.md`.
+landed in cypher-asi/zauth `main` with the audience `zpay` (`b6b3166` PKCE,
+`fca9c53` and `f5a2b98` service tokens, `e6a4bef` the audience rename) and
+live on https://zauth.zero.tech (`83a136c`). Nothing is left to push to
+zauth. zauth's own description is its `docs/integration/service-clients.md`,
+its runbook `docs/integration/service-token-setup.md`. Branch
+`aura/zauth-service-tokens-zpay-eng222` of this repo keeps the same change as
+a reference, with a `HANDOFF.md` of the user's steps; it never goes to zpay
+`main`.
 
 1. aura-gateway's zauth identity is a **service client**: an entry in zauth's
    `SERVICE_CLIENTS` setting,
@@ -319,9 +323,11 @@ It prints a token.
 
 ### Turning it on
 
-1. zauth merges the service client change, then the operator creates
-   aura-gateway's identity as above, adds its entry to zauth's
-   `SERVICE_CLIENTS` and redeploys zauth. zauth's `JWT_ISSUER` must equal
+1. zauth's service client change is merged and live. aura-gateway's identity
+   exists (`c6f4fde9-84f5-43c0-8080-d3ea50806d9c`). The user sets zauth's
+   Production `SERVICE_CLIENTS` to
+   `[{"client_id":"aura-gateway","identity_id":"c6f4fde9-84f5-43c0-8080-d3ea50806d9c","audience":"zpay"}]`
+   (or changes an earlier entry's `audience` to `zpay`) and redeploys zauth. zauth's `JWT_ISSUER` must equal
    zpay's `AUTH_ISSUER` (zauth defaults to `https://zid.zero.tech`, zpay to
    `AUTH_BASE_URL`).
 2. Put that identity UUID in `AURA_GATEWAY.identity_id` in
@@ -330,17 +336,20 @@ It prints a token.
    `c6f4fde9-84f5-43c0-8080-d3ea50806d9c`.
 3. aura-gateway replaces its old shared API key and its `x-api-key` header with
    the bearer token above, and deploys. The change is built: branch
-   `aura/aura-gateway-zauth-handoff-eng201` of this repo holds it on top of
-   aura-gateway's `main`, with a `PR.md` commit on top that stays out of
-   aura-gateway (and the branch never goes to zpay `main`). Its settings are
-   `ZAUTH_URL`, `ZAUTH_IDENTITY_ID`, `ZAUTH_MACHINE_ID` and the secret
-   `ZAUTH_MACHINE_KEY`; it asks for `audience: "zpay"` in the login
+   `aura/aura-gateway-zauth-zpay-eng222` of this repo holds it on top of
+   aura-gateway's `main`, with a hand-off commit (`PR.md` and `HANDOFF.md`,
+   the user's push, env and deploy steps) that stays out of aura-gateway (and
+   the branch never goes to zpay `main`). Its settings are `ZPAY_URL` (the
+   renamed billing URL setting), `ZAUTH_URL`, `ZAUTH_IDENTITY_ID`,
+   `ZAUTH_MACHINE_ID` and the secret `ZAUTH_MACHINE_KEY`; its old shared API
+   key setting is gone; it asks for `audience: "zpay"` in the login
    request and refuses a token whose `aud` lacks it. It fails closed: while
    billing is unavailable (403, 503, a second 401, zauth down) the pre-check
    answers `503 BILLING_UNAVAILABLE`, as it did for outages before.
 
-Step 2 is done, so a valid aura-gateway token is let in. Until step 1 and
-step 3 are live, aura-gateway sends no such token and every service endpoint
+Step 2 is done, and zpay requires the audience `zpay`, so a valid
+aura-gateway token is let in. Until step 1's `SERVICE_CLIENTS` and step 3 are
+live, aura-gateway sends no such token and every service endpoint
 refuses it (401 without a token, 403 for another identity).
 
 ## Not moved yet
