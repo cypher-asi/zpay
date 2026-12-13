@@ -1,6 +1,7 @@
 //! Storage layer for zpay. zpay runs no database migrations; the tables
-//! must already exist (docs/configuration.md, Decisions). Tests load them
-//! from `tests/fixtures/schema.sql`.
+//! must already exist (docs/configuration.md, Decisions). In production they
+//! are in schema `zpay`, which [`database`] makes every connection use. Tests
+//! load them from `tests/fixtures/schema.sql`.
 //!
 //! PostgreSQL is zpay's only database. Every backend implements the
 //! [`Store`] trait:
@@ -18,6 +19,7 @@
 #![warn(clippy::pedantic)]
 
 pub mod catalog;
+pub mod database;
 pub mod error;
 pub mod memory;
 pub mod postgres;

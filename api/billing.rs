@@ -1,11 +1,11 @@
 //! Billing function. The runtime owns the transport. zpay runs no database
-//! migrations; the database must already have its tables.
+//! migrations; its tables must already be in the schema of the
+//! `database_schema` setting (`zpay` in production).
 use std::sync::Arc;
 
-use sqlx::postgres::PgPoolOptions;
 use tower::Layer;
 use vercel_runtime::{axum::VercelLayer, Error};
-use z_billing_service::{create_router, AppState, ServiceConfig};
+use z_billing_service::{create_router, database, AppState, ServiceConfig};
 use z_billing_store::PgStore;
 
 #[tokio::main]
@@ -16,15 +16,16 @@ async fn main() -> Result<(), Error> {
         .database_url
         .as_deref()
         .ok_or("billing function requires DATABASE_URL")?;
-    let pool = PgPoolOptions::new()
-        .max_connections(4)
-        .connect(database_url)
+    // Every connection works in schema `zpay` of the shared database, on Neon's
+    // direct host; missing tables are logged and shown in /health, not fatal.
+    let (pool, check) = database::connect(database_url, config.database_schema, 4)
         .await
         .map_err(|error| {
-            tracing::error!(%error, "billing function cannot reach PostgreSQL");
+            tracing::error!(%error, "billing function cannot open its database");
             error
         })?;
-    let billing = create_router(AppState::new(Arc::new(PgStore::new(pool)), config));
+    let state = AppState::new(Arc::new(PgStore::new(pool)), config).with_database_check(check);
+    let billing = create_router(state);
 
     // The runtime uses Axum 0.8 and billing uses 0.7. Delegate by Tower service
     // without nesting or rebuilding the URI from client-controlled headers.

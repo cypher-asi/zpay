@@ -113,6 +113,11 @@ pub struct ServiceConfig {
     /// zOS API URL for syncing pro status (optional).
     pub zos_api_url: Option<String>,
 
+    /// The PostgreSQL schema of zpay's tables, from the `database_schema`
+    /// setting. The binaries connect with it; tests that build their own pool
+    /// do not.
+    pub database_schema: &'static str,
+
     /// zOS API internal service token (optional).
     pub zos_api_internal_token: Option<String>,
 
@@ -202,6 +207,7 @@ impl ServiceConfig {
             max_body_bytes: settings.max_body_bytes,
             request_timeout_seconds: settings.request_timeout_seconds,
             zos_api_url: settings.zos_api_url.map(str::to_owned),
+            database_schema: settings.database_schema,
             ..Self::default()
         }
     }
@@ -418,6 +424,7 @@ impl Default for ServiceConfig {
             request_timeout_seconds: 30,
             pricing: PricingConfig::default(),
             zos_api_url: None,
+            database_schema: crate::settings::DATABASE_SCHEMA,
             zos_api_internal_token: None,
             mixpanel_token: None,
             anthropic_admin_api_key: None,

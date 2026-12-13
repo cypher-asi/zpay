@@ -79,8 +79,9 @@ explains how the two are kept apart and how to turn test mode on.
 ## Turning test mode on
 
 1. The database needs the two test tables `stripe_test_events` and
-   `stripe_test_customers`. zpay runs no migrations and creates no tables, so
-   until someone creates them (with zpay's other tables) test mode fails.
+   `stripe_test_customers`. zpay runs no migrations and creates no tables; in
+   production they are in schema `zpay` with zpay's other tables, created by
+   PR #82's release.
    The test schema in `tests/fixtures/` is for disposable test databases
    only, not for production. Live billing doesn't need these two tables.
 2. In the Stripe **test** dashboard, add a webhook endpoint for

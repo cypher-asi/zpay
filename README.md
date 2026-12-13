@@ -115,7 +115,7 @@ PostgreSQL database with three tables:
 
 Atomic operations: credit deduction uses `SELECT ... FOR UPDATE` row locking within a PostgreSQL transaction to prevent overdraft.
 
-zpay runs no database migrations: the user chose to remove them for now, so neither a release nor the service creates tables, and the database must already have them ([docs/configuration.md](docs/configuration.md#decisions)). The tables the store code expects are in `crates/z-billing-store/tests/fixtures/schema.sql`, which the PostgreSQL tests load into their disposable databases.
+zpay runs no database migrations: neither a release nor the service creates tables. In production they are in schema `zpay` of the Neon database `neondb`, created by PR #82's release; every connection sets `search_path` to `zpay`, a startup check reports missing tables in the log and in `/health` (`database`), and future schema changes are hand-run scripts ([docs/configuration.md](docs/configuration.md#decisions)). The tables the store code expects are in `crates/z-billing-store/tests/fixtures/schema.sql`, which the PostgreSQL tests load into their disposable databases.
 
 ### PostgreSQL tests
 

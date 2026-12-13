@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Read-only post-deploy check: GET <base-url>/health must answer 200 with
-# {"status": "ok"}; the commit it reports is printed. /health is static (no
-# database, no side effects), so it is safe against production. Retries cover
-# alias propagation right after a deploy.
+# {"status": "ok"}; the commit it reports is printed, and so is `database`,
+# what the function's startup check found in schema zpay ("ok" or the
+# problem; a problem is printed as a warning, not a failure). /health runs no
+# query and has no side effects, so it is safe against production. Retries
+# cover alias propagation right after a deploy.
 #
 # Usage: scripts/check-vercel-health.sh https://<production-host>
 set -euo pipefail
@@ -33,5 +35,12 @@ if status != "ok":
 commit = body.get("commit")
 if not (isinstance(commit, str) and len(commit) == 40 and set(commit) <= set("0123456789abcdef")):
     commit = "not reported"
-print(f"health: GET {url} -> 200, status ok, commit {commit}")
+database = body.get("database")
+if not isinstance(database, str):
+    database = "not reported"
+# One line, so the text cannot start a workflow command of its own.
+database = " ".join(database.split())
+print(f"health: GET {url} -> 200, status ok, commit {commit}, database {database}")
+if database not in ("ok", "not reported"):
+    print(f"::warning::zpay cannot use its tables: {database}")
 ' "$url"

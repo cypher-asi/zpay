@@ -30,6 +30,7 @@ pub mod config;
 #[cfg(test)]
 mod console_identity;
 pub mod crypto;
+pub mod database;
 pub mod error;
 pub mod handlers;
 mod introspection_cache;
