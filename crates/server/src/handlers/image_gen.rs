@@ -132,8 +132,8 @@ pub async fn generate_image(
     // Pre-check credits
     let balance = billing::check_credits(
         &state.http_client,
-        &state.z_billing_url,
-        &state.z_billing_api_key,
+        &state.zpay_url,
+        &state.billing_auth,
         &auth.user_id,
         cost_cents,
         None,
@@ -221,8 +221,8 @@ pub async fn generate_image(
     // Debit credits (fire-and-forget)
     {
         let client = state.http_client.clone();
-        let billing_url = state.z_billing_url.clone();
-        let billing_key = state.z_billing_api_key.clone();
+        let billing_url = state.zpay_url.clone();
+        let billing_auth = state.billing_auth.clone();
         let user_id = auth.user_id.clone();
         let model_owned = model.to_string();
         let provider_owned = provider.to_string();
@@ -230,7 +230,7 @@ pub async fn generate_image(
             if let Err(e) = billing::report_image_usage(
                 &client,
                 &billing_url,
-                &billing_key,
+                &billing_auth,
                 &uuid::Uuid::new_v4().to_string(),
                 &user_id,
                 &provider_owned,
@@ -345,8 +345,8 @@ pub async fn generate_image_stream(
     if !auth.is_public_guest() {
         let balance = billing::check_credits(
             &state.http_client,
-            &state.z_billing_url,
-            &state.z_billing_api_key,
+            &state.zpay_url,
+            &state.billing_auth,
             &auth.user_id,
             cost_cents,
             None,
@@ -526,8 +526,8 @@ pub async fn generate_image_stream(
         if !gen_is_public_guest {
             let _ = billing::report_image_usage(
                 &gen_state.http_client,
-                &gen_state.z_billing_url,
-                &gen_state.z_billing_api_key,
+                &gen_state.zpay_url,
+                &gen_state.billing_auth,
                 &uuid::Uuid::new_v4().to_string(),
                 &gen_user_id,
                 &gen_provider,

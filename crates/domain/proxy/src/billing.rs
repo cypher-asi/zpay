@@ -1,8 +1,14 @@
-//! z-billing client for credit checks and usage reporting.
+//! zpay client for credit checks and usage reporting.
+//!
+//! Every call carries aura-gateway's own zauth token as
+//! `Authorization: Bearer` (see [`crate::zauth`]); there is no shared key.
 
+use reqwest::StatusCode;
 use serde::{Deserialize, Serialize};
 
 use aura_router_core::AppError;
+
+use crate::zauth::BillingAuth;
 
 /// Response from POST /v1/usage/check.
 #[derive(Debug, Deserialize)]
@@ -114,7 +120,7 @@ struct CacheAwareRates {
 }
 
 /// Calculate a cache-aware cost override for providers whose raw usage has
-/// more detail than z-billing's generic input/output metric.
+/// more detail than zpay's generic input/output metric.
 pub fn cache_aware_cost_cents(
     provider: &str,
     model: &str,
@@ -142,7 +148,7 @@ pub fn cache_aware_cost_cents(
 
 /// Estimate provider list-price cost with micro-USD precision.
 ///
-/// Anthropic's response includes details that the generic z-billing token
+/// Anthropic's response includes details that the generic zpay token
 /// metric cannot represent: 5-minute vs 1-hour cache writes, cache reads,
 /// server-side web searches, service tier, and inference geography. Keeping
 /// this estimate separate from the rounded user debit makes margin analysis
@@ -812,11 +818,90 @@ fn fireworks_rates(model: &str) -> Option<CacheAwareRates> {
     }
 }
 
+/// POST `body` to zpay with aura-gateway's zauth token.
+///
+/// - 401: the token is dropped, a new one is fetched and the request is
+///   retried once; a second 401 means billing is unavailable.
+/// - 403: zpay does not allow aura-gateway's identity (its `settings.rs`
+///   `AURA_GATEWAY.identity_id` is missing or different). Not retried.
+/// - 503: zpay could not check the token with zauth; billing is unavailable.
+///
+/// Every failure here is an [`AppError::BillingError`], answered as
+/// 503 `BILLING_UNAVAILABLE`, the same as an unreachable zpay: the
+/// pre-check fails closed, and a debit after the request is logged.
+/// Any other status is returned for the caller to handle.
+pub async fn post_to_billing(
+    client: &reqwest::Client,
+    auth: &BillingAuth,
+    url: &str,
+    body: &serde_json::Value,
+) -> Result<reqwest::Response, AppError> {
+    let mut retried = false;
+    loop {
+        let token = auth.token().await.map_err(|e| {
+            tracing::error!(error = %e, "Could not get a zauth token for zpay");
+            AppError::BillingError(format!("zauth sign-in for zpay failed: {e}"))
+        })?;
+
+        let resp = client
+            .post(url)
+            .bearer_auth(&token)
+            .json(body)
+            .send()
+            .await
+            .map_err(|e| AppError::BillingError(format!("zpay unreachable: {e}")))?;
+
+        match resp.status() {
+            StatusCode::UNAUTHORIZED if !retried => {
+                tracing::warn!(
+                    url,
+                    "zpay refused the zauth token (401); getting a new token and retrying once"
+                );
+                auth.invalidate(&token).await;
+                retried = true;
+            }
+            StatusCode::UNAUTHORIZED => {
+                let detail = resp.text().await.unwrap_or_default();
+                tracing::error!(
+                    url,
+                    detail = %detail,
+                    "zpay refused a fresh zauth token too (401); treating billing as unavailable"
+                );
+                return Err(AppError::BillingError(
+                    "zpay refused aura-gateway's zauth token (401)".to_string(),
+                ));
+            }
+            StatusCode::FORBIDDEN => {
+                let detail = resp.text().await.unwrap_or_default();
+                tracing::error!(
+                    url,
+                    detail = %detail,
+                    "zpay refused aura-gateway's zauth identity (403): zpay's settings.rs \
+                     AURA_GATEWAY.identity_id is missing or is not this identity; not retrying"
+                );
+                return Err(AppError::BillingError(
+                    "zpay does not allow aura-gateway's identity (403)".to_string(),
+                ));
+            }
+            StatusCode::SERVICE_UNAVAILABLE => {
+                let detail = resp.text().await.unwrap_or_default();
+                tracing::warn!(
+                    url,
+                    detail = %detail,
+                    "zpay unavailable (503): it could not check the token with zauth"
+                );
+                return Err(AppError::BillingError("zpay unavailable (503)".to_string()));
+            }
+            _ => return Ok(resp),
+        }
+    }
+}
+
 /// Pre-check whether a user has sufficient credits.
 pub async fn check_credits(
     client: &reqwest::Client,
     billing_url: &str,
-    api_key: &str,
+    auth: &BillingAuth,
     user_id: &str,
     required_cents: i64,
     provider: Option<&str>,
@@ -834,33 +919,26 @@ pub async fn check_credits(
         request_body["model"] = serde_json::Value::String(model.to_string());
     }
 
-    let resp = client
-        .post(&url)
-        .header("x-api-key", api_key)
-        .header("x-service-name", "aura-router")
-        .json(&request_body)
-        .send()
-        .await
-        .map_err(|e| AppError::BillingError(format!("z-billing unreachable: {e}")))?;
+    let resp = post_to_billing(client, auth, &url, &request_body).await?;
 
     if !resp.status().is_success() {
         let status = resp.status();
         let body = resp.text().await.unwrap_or_default();
         return Err(AppError::BillingError(format!(
-            "z-billing check failed ({status}): {body}"
+            "zpay check failed ({status}): {body}"
         )));
     }
 
     resp.json::<CheckBalanceResponse>()
         .await
-        .map_err(|e| AppError::BillingError(format!("z-billing response parse error: {e}")))
+        .map_err(|e| AppError::BillingError(format!("zpay response parse error: {e}")))
 }
 
 /// Report image generation usage and debit a flat cost.
 pub async fn report_image_usage(
     client: &reqwest::Client,
     billing_url: &str,
-    api_key: &str,
+    auth: &BillingAuth,
     event_id: &str,
     user_id: &str,
     provider: &str,
@@ -869,45 +947,39 @@ pub async fn report_image_usage(
 ) -> Result<UsageResponse, AppError> {
     let url = format!("{billing_url}/v1/usage");
 
-    let resp = client
-        .post(&url)
-        .header("x-api-key", api_key)
-        .header("x-service-name", "aura-router")
-        .json(&serde_json::json!({
-            "event_id": event_id,
-            "user_id": user_id,
-            "cost_cents": cost_cents,
-            "metric": {
-                "type": "llm_tokens",
-                "provider": provider,
-                "model": model,
-                "input_tokens": 0,
-                "output_tokens": 0
-            }
-        }))
-        .send()
-        .await
-        .map_err(|e| AppError::BillingError(format!("z-billing unreachable: {e}")))?;
+    let body = serde_json::json!({
+        "event_id": event_id,
+        "user_id": user_id,
+        "cost_cents": cost_cents,
+        "metric": {
+            "type": "llm_tokens",
+            "provider": provider,
+            "model": model,
+            "input_tokens": 0,
+            "output_tokens": 0
+        }
+    });
+    let resp = post_to_billing(client, auth, &url, &body).await?;
 
     if !resp.status().is_success() {
         let status = resp.status();
         let body = resp.text().await.unwrap_or_default();
-        tracing::warn!(status = %status, body = %body, "z-billing image usage report failed");
+        tracing::warn!(status = %status, body = %body, "zpay image usage report failed");
         return Err(AppError::BillingError(format!(
-            "z-billing usage report failed ({status})"
+            "zpay usage report failed ({status})"
         )));
     }
 
     resp.json::<UsageResponse>()
         .await
-        .map_err(|e| AppError::BillingError(format!("z-billing response parse error: {e}")))
+        .map_err(|e| AppError::BillingError(format!("zpay response parse error: {e}")))
 }
 
 /// Report LLM usage and debit credits.
 pub async fn report_usage(
     client: &reqwest::Client,
     billing_url: &str,
-    api_key: &str,
+    auth: &BillingAuth,
     event_id: &str,
     user_id: &str,
     provider: &str,
@@ -936,27 +1008,20 @@ pub async fn report_usage(
         body["metadata"] = metadata;
     }
 
-    let resp = client
-        .post(&url)
-        .header("x-api-key", api_key)
-        .header("x-service-name", "aura-router")
-        .json(&body)
-        .send()
-        .await
-        .map_err(|e| AppError::BillingError(format!("z-billing unreachable: {e}")))?;
+    let resp = post_to_billing(client, auth, &url, &body).await?;
 
     if !resp.status().is_success() {
         let status = resp.status();
         let body = resp.text().await.unwrap_or_default();
-        tracing::warn!(status = %status, body = %body, "z-billing usage report failed");
+        tracing::warn!(status = %status, body = %body, "zpay usage report failed");
         return Err(AppError::BillingError(format!(
-            "z-billing usage report failed ({status})"
+            "zpay usage report failed ({status})"
         )));
     }
 
     resp.json::<UsageResponse>()
         .await
-        .map_err(|e| AppError::BillingError(format!("z-billing response parse error: {e}")))
+        .map_err(|e| AppError::BillingError(format!("zpay response parse error: {e}")))
 }
 
 #[cfg(test)]
@@ -1415,7 +1480,7 @@ mod tests {
 
     #[test]
     fn anthropic_cost_override_is_absent_without_cache_tokens() {
-        // No cache fields → fall back to z-billing's token-only math.
+        // No cache fields → fall back to zpay's token-only math.
         assert_eq!(
             cache_aware_cost_cents("anthropic", "claude-opus-4-7", 100, 100, 0, 0),
             None
@@ -1460,7 +1525,7 @@ mod tests {
 
     #[test]
     fn anthropic_unknown_model_returns_none() {
-        // Models not in the rates table fall through so z-billing's
+        // Models not in the rates table fall through so zpay's
         // per-model pricing applies (or default fallback).
         assert_eq!(
             cache_aware_cost_cents("anthropic", "claude-3-5-sonnet", 100, 100, 0, 1_000),

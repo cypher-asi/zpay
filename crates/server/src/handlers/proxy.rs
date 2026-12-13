@@ -21,7 +21,7 @@ fn is_public_guest(user_id: &str) -> bool {
 /// 1. Auth (JWT)
 /// 2. Extract model from request body
 /// 3. Resolve provider
-/// 4. Pre-check credits via z-billing
+/// 4. Pre-check credits via zpay
 /// 5. [ENRICHMENT HOOK — future: RAG, memory, prompt modification]
 /// 6. Forward to provider with platform API key
 /// 7. Debit credits + record usage (fire-and-forget)
@@ -87,11 +87,11 @@ pub async fn messages(
     let is_public_guest = is_public_guest(&auth.user_id);
 
     if !is_public_guest {
-        // Pre-check credits using the z-billing pricing table when possible.
+        // Pre-check credits using the zpay pricing table when possible.
         let balance = billing::check_credits(
             &state.http_client,
-            &state.z_billing_url,
-            &state.z_billing_api_key,
+            &state.zpay_url,
+            &state.billing_auth,
             &auth.user_id,
             0,
             Some(provider.name()),
@@ -773,7 +773,7 @@ fn extract_upstream_error_message(error_body: &[u8]) -> Option<String> {
         })
 }
 
-/// Fire-and-forget tasks: debit z-billing + record to aura-network.
+/// Fire-and-forget tasks: debit zpay + record to aura-network.
 #[allow(clippy::too_many_arguments)]
 fn spawn_post_request_tasks(
     state: &AppState,
@@ -847,11 +847,11 @@ fn spawn_post_request_tasks(
     let input_tokens = usage.input_tokens;
     let output_tokens = usage.output_tokens;
 
-    // Debit z-billing (skip for public-guest — no billing account)
+    // Debit zpay (skip for public-guest — no billing account)
     if !is_public_guest(user_id) {
         let client = state.http_client.clone();
-        let billing_url = state.z_billing_url.clone();
-        let billing_key = state.z_billing_api_key.clone();
+        let billing_url = state.zpay_url.clone();
+        let billing_auth = state.billing_auth.clone();
         let user_id = user_id_owned.clone();
         let model = model_owned.clone();
         let provider = provider_owned.clone();
@@ -860,7 +860,7 @@ fn spawn_post_request_tasks(
             if let Err(e) = billing::report_usage(
                 &client,
                 &billing_url,
-                &billing_key,
+                &billing_auth,
                 &event_id,
                 &user_id,
                 &provider,
@@ -872,7 +872,7 @@ fn spawn_post_request_tasks(
             )
             .await
             {
-                tracing::warn!(error = %e, "Failed to debit credits via z-billing");
+                tracing::warn!(error = %e, "Failed to debit credits via zpay");
             }
         });
     }
@@ -906,7 +906,7 @@ fn spawn_post_request_tasks(
                 output_tokens,
                 // Prefer the cache-aware cost (model-specific rate
                 // accounting for cache create/read tokens) computed
-                // above for z-billing. Fall back to the legacy flat
+                // above for zpay. Fall back to the legacy flat
                 // estimate so the cost field stays populated for
                 // providers/models that lack a price entry.
                 cost_cents
@@ -1105,8 +1105,10 @@ mod tests {
             google_api_key: None,
             tripo_api_key: None,
             ark_api_key: None,
-            z_billing_url: billing_url,
-            z_billing_api_key: "billing-test-key".to_string(),
+            zpay_url: billing_url,
+            billing_auth: aura_router_proxy::zauth::BillingAuth::static_token_for_tests(
+                "billing-test-token",
+            ),
             aura_network_url: None,
             aura_network_token: None,
             aura_storage_url: None,

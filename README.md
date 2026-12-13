@@ -17,7 +17,7 @@ The platform API key never reaches the client — it lives only on the server.
 ### Prerequisites
 
 - Rust toolchain
-- z-billing service running (for credit checks)
+- zpay service running (for credit checks)
 - Anthropic API key (and optionally OpenAI/xAI)
 
 ### Setup
@@ -50,8 +50,14 @@ curl http://localhost:3000/health
 | `OPENAI_API_KEY` | No | Platform OpenAI API key (required for GPT models) |
 | `XAI_API_KEY` | No | Platform xAI API key (required for Grok models and xAI Remote MCP tools) |
 | `MOONSHOT_API_KEY` | No | Platform Moonshot API key (required for Kimi K3) |
-| `Z_BILLING_URL` | Yes | z-billing service URL |
-| `Z_BILLING_API_KEY` | Yes | z-billing service API key |
+| `ZPAY_URL` | Yes | zpay service URL |
+| `ZAUTH_URL` | Yes | zauth base URL (`https://zauth.zero.tech`); aura-gateway signs in there to call zpay |
+| `ZAUTH_IDENTITY_ID` | Yes | aura-gateway's own zauth identity UUID (zpay allows it as `AURA_GATEWAY.identity_id`) |
+| `ZAUTH_MACHINE_ID` | Yes | UUID of aura-gateway's machine enrolled on that identity |
+| `ZAUTH_MACHINE_KEY` | Yes, **secret** | 32-byte zid key seed the machine key is derived from, 64 hex digits |
+| `ZAUTH_MACHINE_KEY_EPOCH` | No | Machine key epoch (default: 0) |
+| `ZAUTH_AUDIENCE` | No | Audience the token must carry (default: `zpay`) |
+| `ZAUTH_CHALLENGE_PATH`, `ZAUTH_LOGIN_PATH`, `ZAUTH_REFRESH_PATH` | No | zauth endpoints (defaults: `/v1/auth/challenge`, `/v1/auth/login/machine`, `/v1/auth/refresh`) |
 | `AURA_NETWORK_URL` | No | aura-network URL for usage recording |
 | `AURA_NETWORK_TOKEN` | No | aura-network internal service token |
 | `AURA_STORAGE_URL` | No | aura-storage URL for message storage |
@@ -66,6 +72,36 @@ curl http://localhost:3000/health
 All proxy endpoints require a JWT in the `Authorization: Bearer <token>` header. Tokens are obtained by logging in via zOS API (`POST https://zosapi.zero.tech/api/v2/accounts/login`).
 
 Both RS256 (Auth0 JWKS) and HS256 (shared secret) tokens are accepted — same token format as aura-network and aura-storage.
+
+---
+
+## Calling zpay
+
+aura-gateway calls zpay with its **own zauth access token**, never
+a shared key. It signs in to zauth with its machine key
+(`GET /v1/auth/challenge`, then `POST /v1/auth/login/machine` with the
+challenge signed by the zid machine key), gets a token for the `zpay`
+audience and sends it as `Authorization: Bearer <token>` on
+`POST /v1/usage/check` and `POST /v1/usage`. The request bodies are the same
+as before.
+
+- The token is kept in memory and renewed about 60 seconds before it
+  expires: `POST /v1/auth/refresh` first, a new challenge login if that
+  fails. A token with 30 seconds or less left is never sent.
+- **401** from zpay: aura-gateway gets a new token and retries once; a
+  second 401 means billing is unavailable.
+- **403**: zpay does not allow aura-gateway's identity (zpay's `settings.rs`
+  `AURA_GATEWAY.identity_id` is missing or different). Not retried; logged
+  as an error.
+- **503**, or zauth failing: billing is unavailable.
+
+When billing is unavailable aura-gateway **fails closed** on the pre-check,
+as it always has: the request is refused with `503 BILLING_UNAVAILABLE` and
+never reaches the provider. A failed debit after the request is logged and
+not retried.
+
+The zauth side and the zpay side of this are described in zpay's
+`docs/configuration.md` ("aura-gateway: calling zpay").
 
 ---
 
@@ -85,11 +121,11 @@ Client (aura-code / mobile / web)
 aura-router
     |
     |-- 1. Validate JWT
-    |-- 2. Check credits (z-billing)
+    |-- 2. Check credits (zpay)
     |-- 3. [Enrichment hook - future]
     |-- 4. Forward to provider (Anthropic / OpenAI / xAI / Moonshot)
     |-- 5. Stream response back to client
-    |-- 6. Debit credits (z-billing)
+    |-- 6. Debit credits (zpay)
     |-- 7. Record usage (aura-network)
     |-- 8. Store messages (aura-storage)
     |
