@@ -1,43 +1,32 @@
 # Hand-off to #zauth: zpay service tokens for aura-gateway
 
-From #zpay. Paste this into #zauth. Built by ENG202 (archived) on top of
-ENG184's OAuth/PKCE change. Neither has been opened as a zauth PR: no PR in
-cypher-asi/zauth mentions `SERVICE_CLIENTS` or service clients
-(checked 2026-12-12, zauth `main` = `e7998e1`, live on
-https://zauth.zero.tech/health).
+From #zpay. The zauth side is **landed and live**: #zauth merged it into
+cypher-asi/zauth `main` with zpay's audience `zpay`, and
+https://zauth.zero.tech runs it (`83a136c`, checked 2026-12-13). Nothing is
+left to push to zauth. What remains is the user's: set `SERVICE_CLIENTS` in
+zauth's Production env and redeploy zauth (step B), then aura-gateway's side
+(step C).
 
 ## 1. Where the change is
 
-The change lives in the **cypher-asi/zpay** repo (public), branch
-`aura/zauth-service-tokens-handoff-eng202`, head `0ae2d86`. The branch is
-zauth's tree, not zpay's:
+| zauth `main` commit | What |
+|---|---|
+| `b6b3166` | Sign in to zpay's operator console with zauth: authorization code + PKCE (`OAUTH_CLIENTS`, `/oauth/authorize`) |
+| `fca9c53`, `f5a2b98` | Service tokens: aura-gateway signs in with its machine key |
+| `e6a4bef` | The audience renamed to `zpay` |
 
-| Commit | What | Land it? |
-|---|---|---|
-| `853ce18` | ENG184: "Sign in to zpay's operator console with zauth: authorization code + PKCE" (`OAUTH_CLIENTS`, `/oauth/authorize`) | Yes, first. The service-token commit uses its client audiences, `issue_client_token` and `introspect_token_any_audience`. |
-| `a4db522` | ENG202: service tokens, aura-gateway signs in with its machine key for zpay | Yes |
-| `0ae2d86` | `PR.md` only, the PR description | **No.** Use its text as the PR body; don't commit the file. |
+zauth's own runbook is its `docs/integration/service-token-setup.md` and
+`scripts/setup-aura-gateway-token.sh`.
 
-Both commits sit on zauth `07a7dc6`, which is in zauth `main`. Cherry-picked
-onto zauth `main` (`e7998e1`), they apply with no conflicts. On that result,
-`cargo check --locked -p zid-client -p zid-server` passed, and so did
-`cargo test --locked -p zid-sessions -p zid-client -p zid-server service`
-(54 tests, no Postgres). The full suite was not run.
+The earlier hand-off branches of this repo are replaced by ENG222's, each with
+a `HANDOFF.md` holding the user's steps:
 
-Fetch it from a zauth checkout:
-
-```sh
-git fetch origin main
-git fetch https://github.com/cypher-asi/zpay.git \
-  aura/zauth-service-tokens-handoff-eng202
-git show FETCH_HEAD:PR.md > /tmp/zauth-service-tokens-PR.md   # PR body
-git checkout -b aura/service-tokens-zpay origin/main
-git cherry-pick 853ce18 a4db522
-```
-
-ENG184's own PR text for `853ce18` is `PR.md` on
-`aura/zauth-oauth-pkce-handoff-eng184` (head `6256f46`) of the same zpay repo.
-Land both commits together as **one #zauth queue entry** (see Decisions).
+- `aura/zauth-service-tokens-zpay-eng222`: zauth's tree, kept for reference
+  only (already in zauth `main`); its `HANDOFF.md` has the `SERVICE_CLIENTS`
+  steps.
+- `aura/aura-gateway-zauth-zpay-eng222`: aura-gateway's change, still to be
+  pushed to cypher-asi/aura-gateway; its `HANDOFF.md` has the push, env and
+  deploy steps.
 
 ## 2. What it does
 
@@ -62,30 +51,15 @@ Land both commits together as **one #zauth queue entry** (see Decisions).
 - Docs: `docs/integration/service-clients.md` and
   `docs/integration/oauth-clients.md`.
 
-## 3. What landing needs
+## 3. Deploy and config
 
-- **Tests:** zauth's normal CI (`.github/workflows/ci.yml`: rustfmt,
-  clippy, test on Postgres, rocksdb, MSRV 1.88.0, web app). New tests:
-  `crates/zid-sessions/src/tests/service_sessions.rs`,
-  `crates/zid-server/src/service_clients.rs`,
-  `crates/zid-client/src/commands/service.rs`,
-  `tests/integration/service_tokens.rs`,
-  `tests/integration/stored_types/service_session_records.rs`, plus the
-  PKCE ones listed in its PR.md.
+- **Deployed:** zauth deploys every push to its `main` through its
+  "Vercel production" job; `https://zauth.zero.tech/health` shows the commit.
 - **Migrations:** none. The new column families (`service_sessions`,
   `oauth_authorization_codes`) are rows in the existing `zid_kv` table.
-  `DATABASE_MIGRATE_ON_START` (default `true`) still runs as usual.
-- **Deploy:** automatic. A push to zauth `main` runs CI, and the
-  `deploy-production` job ("Vercel production", GitHub environment
-  `zauth-vercel-production-env`) runs `vercel deploy --prod` to the Vercel
-  project serving `zauth.zero.tech`, then checks `/health`. Vercel's Git
-  integration is off (`vercel.json`), so that job is the only deploy. After
-  the merge, `https://zauth.zero.tech/health` should show the merge commit in
-  `commit`.
-- **Config at merge:** none required. With `SERVICE_CLIENTS` unset, nothing
-  changes. Keep `JWT_AUDIENCE` different from `zpay`, or startup refuses.
-  `JWT_ISSUER` is already `https://zauth.zero.tech` in production (set by
-  the user).
+- **Config:** with `SERVICE_CLIENTS` unset, nothing changes. Keep
+  `JWT_AUDIENCE` different from `zpay`, or startup refuses. `JWT_ISSUER` is
+  already `https://zauth.zero.tech` in production (set by the user).
 
 ## 4. After deploy: turn on aura-gateway
 
@@ -123,7 +97,8 @@ it, but the secret it writes must go straight into aura-gateway's secrets
 
 **Step B: register it in zauth.** In the Vercel project serving
 `zauth.zero.tech`, go to Settings, Environment Variables, Production, and add
-(or merge into the existing array):
+(or merge into the existing array; if an entry for aura-gateway was set
+earlier with another audience, change its `audience` to `zpay`):
 
 ```
 SERVICE_CLIENTS=[{"client_id":"aura-gateway","identity_id":"<UUID>","audience":"zpay"}]
@@ -156,7 +131,9 @@ exactly as printed.
 and `ZAUTH_MACHINE_KEY` (secret) from the file in aura-gateway's deployment,
 then delete the file. **Who:** USER-ONLY (production secrets). This is
 aura-gateway's change, tracked in #zpay (branch
-`aura/aura-gateway-zauth-handoff-eng201` of cypher-asi/zpay), not #zauth.
+`aura/aura-gateway-zauth-zpay-eng222` of cypher-asi/zpay; its `HANDOFF.md`
+lists aura-gateway's env: `ZPAY_URL`, `ZAUTH_URL`, `ZAUTH_IDENTITY_ID`,
+`ZAUTH_MACHINE_ID`, `ZAUTH_MACHINE_KEY`), not #zauth.
 
 **Step D: check that zauth issues and introspects the token.** Run this
 where the credential file is, before deleting it (step C):
@@ -263,20 +240,17 @@ its UUID is known.
 
 | Step | Who |
 |---|---|
-| Open the zauth PR or entry from `853ce18` + `a4db522`, land through the #zauth queue | #zauth member |
-| Deploy to production | Automatic on merge to zauth `main` |
-| A: `create-service-identity` | User (holds the secret) |
+| Land the zauth change, deploy it | Done by #zauth (zauth `main`, live) |
+| A: `create-service-identity` | User (holds the secret); done, `c6f4fde9-84f5-43c0-8080-d3ea50806d9c` |
 | B: set `SERVICE_CLIENTS` in Vercel, redeploy | User (Vercel production env) |
 | C: aura-gateway secrets | User |
 | D: token check | User (needs the credential) |
-| Set `AURA_GATEWAY.identity_id` in zpay | #zpay member, once the UUID is posted |
+| Set `AURA_GATEWAY.identity_id` and audience `zpay` in zpay | Done by #zpay |
 
 ## Decisions
 
 Made by COO9 (#zpay coordinator); change them in #zauth if needed.
 
-- **One queue entry.** `853ce18` (PKCE) and `a4db522` (service tokens) land
-  together as a single #zauth merge queue entry, cherry-picked in that order.
 - **Redeploy after `SERVICE_CLIENTS`.** If a #zauth member can rerun the
   "Vercel production" job, use that (step B). If none can, the user clicks
   Redeploy on the latest production deployment in Vercel after setting
