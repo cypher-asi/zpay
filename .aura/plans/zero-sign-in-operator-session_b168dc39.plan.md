@@ -1,6 +1,6 @@
 ---
 name: zero sign in operator session
-overview: Verify zero sign in (zauth) access tokens in z-billing-service, check a server-side operator allowlist, and mount GET /operator/api/session so it answers 200 for operators, 401 when not signed in and 403 for signed-in non-operators.
+overview: Verify zero sign in (zauth) access tokens in zpay-service, check a server-side operator allowlist, and mount GET /operator/api/session so it answers 200 for operators, 401 when not signed in and 403 for signed-in non-operators.
 created_at: 2026-12-08T22:47:21Z
 author: 4b1fee9e688b139cdb71ccedcb1c9986f640574dcc8e5bd9e3c115b146d5c9f1
 model: claude/claude-opus-5-5
@@ -28,7 +28,7 @@ todos:
 
 # zero sign in operator session
 
-Verify zero sign in (zauth) access tokens in z-billing-service, check a server-side operator allowlist, and mount GET /operator/api/session so it answers 200 for operators, 401 when not signed in and 403 for signed-in non-operators.
+Verify zero sign in (zauth) access tokens in zpay-service, check a server-side operator allowlist, and mount GET /operator/api/session so it answers 200 for operators, 401 when not signed in and 403 for signed-in non-operators.
 
 ## Todos
 

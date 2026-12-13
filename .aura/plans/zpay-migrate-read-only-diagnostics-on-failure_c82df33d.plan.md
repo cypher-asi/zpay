@@ -39,7 +39,7 @@ When zpay-migrate refuses or fails, print read-only facts about the database it 
 
 ## What changes
 
-A new module `crates/z-billing-store/src/migrate/diagnose.rs` exposes `migrate::diagnose(conn)`. It opens its own transaction, makes it `READ ONLY` with a 10 s `statement_timeout`, reads the facts and rolls back. It returns a `Diagnosis` whose `Display` is the block the binary prints.
+A new module `crates/zpay-store/src/migrate/diagnose.rs` exposes `migrate::diagnose(conn)`. It opens its own transaction, makes it `READ ONLY` with a 10 s `statement_timeout`, reads the facts and rolls back. It returns a `Diagnosis` whose `Display` is the block the binary prints.
 
 The binary `zpay-migrate` calls it only on failure, after the existing error lines, on the same connection (sqlx rolls back the failed upgrade transaction first). If the connection itself failed, it prints only what the URL names. If the diagnostics fail, it says so in one line. On success the output is unchanged, and the exit code is always the same as before.
 

@@ -7,7 +7,7 @@ model: claude/claude-opus-5-5
 machine: aura-rus695-f10b
 todos:
 - id: core-patch
-  content: Add AccountPatch to z-billing-core with apply() and unit tests
+  content: Add AccountPatch to zpay-core with apply() and unit tests
   status: pending
 - id: store
   content: Replace put_account with create_account/update_account/get_or_create_account in Store, PgStore, conn and RocksStore; update store tests
@@ -32,7 +32,7 @@ Replace the whole-row account upsert with an insert-if-absent and a field-only p
 
 ## Todos
 
-- [ ] Add AccountPatch to z-billing-core with apply() and unit tests
+- [ ] Add AccountPatch to zpay-core with apply() and unit tests
 - [ ] Replace put_account with create_account/update_account/get_or_create_account in Store, PgStore, conn and RocksStore; update store tests
 - [ ] Move service call sites (credits, subscriptions, accounts, usage, webhooks, ledger) to the new writes; daily/signup grants in a locked ledger transaction
 - [ ] Add PostgreSQL race tests for each affected path and run them against throwaway Postgres
@@ -46,7 +46,7 @@ Replace the whole-row account upsert with an insert-if-absent and a field-only p
 `put_account` goes away from the `Store` trait and from `postgres::conn`. Two narrower writes replace it:
 
 - `create_account(&Account) -> bool` inserts the row only if it is absent (`ON CONFLICT DO NOTHING`). It never touches an existing row, so seeding a balance is only possible for a brand-new account.
-- `update_account(&UserId, &AccountPatch) -> Account` sets only the fields named in the patch, plus `updated_at`, in one `UPDATE … RETURNING *`. `AccountPatch` (in `z-billing-core`) has no balance or lifetime-total fields, so a patch cannot write them.
+- `update_account(&UserId, &AccountPatch) -> Account` sets only the fields named in the patch, plus `updated_at`, in one `UPDATE … RETURNING *`. `AccountPatch` (in `zpay-core`) has no balance or lifetime-total fields, so a patch cannot write them.
 - `get_or_create_account` is a default trait method built on the two.
 
 Balance and lifetime totals keep changing only through `add_credits`, `process_usage` and `update_balance`, which are `SET x = x + $n` updates.
