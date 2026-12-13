@@ -87,7 +87,7 @@ target
 .env*
 ```
 
-To check it, run `git ls-files` with `--exclude-from=.vercelignore` and confirm that `Cargo.toml`, `Cargo.lock`, `.cargo/config.toml`, `api/billing.rs`, all of `crates/**`, `vercel.json` and `vercel-static/.gitkeep` would be uploaded. Then run `git check-ignore --no-index -v` with that file and confirm it excludes `.secrets/x`, `.env`, `.env.production`, `target/release/billing`, `crates/z-billing-service/.env` and `crates/z-billing-store/target/x`. A one-line note goes into `docs/vercel-rust-preview.md`.
+To check it, run `git ls-files` with `--exclude-from=.vercelignore` and confirm that `Cargo.toml`, `Cargo.lock`, `.cargo/config.toml`, `api/billing.rs`, all of `crates/**`, `vercel.json` and `vercel-static/.gitkeep` would be uploaded. Then run `git check-ignore --no-index -v` with that file and confirm it excludes `.secrets/x`, `.env`, `.env.production`, `target/release/billing`, `crates/zpay-service/.env` and `crates/zpay-store/target/x`. A one-line note goes into `docs/vercel-rust-preview.md`.
 
 ## Fix 2: logging in the billing function (branch `vercel-function-logging`)
 
@@ -100,8 +100,8 @@ To check it, run `git ls-files` with `--exclude-from=.vercelignore` and confirm 
 The root `Cargo.toml` gains `tracing-subscriber = { version = "0.3", features = ["env-filter"] }`. The service already uses that crate, so only the root package's entry in `Cargo.lock` changes.
 
 The checks are:
-- `cargo build --locked -p z-billing-vercel --bin billing` succeeds.
-- `cargo tree -p z-billing-vercel -e normal | grep -i rocksdb` prints nothing.
+- `cargo build --locked -p zpay-vercel --bin billing` succeeds.
+- `cargo tree -p zpay-vercel -e normal | grep -i rocksdb` prints nothing.
 - If its prerequisites are present, `scripts/test-vercel-bridge.py` passes and its output shows log lines from the function, such as "Received Stripe webhook". If the script hides stderr, run the built binary briefly against the local cluster instead.
 
 ## Fix 3: atomic native Stripe webhooks (branch `atomic-native-stripe-webhooks`)
@@ -124,7 +124,7 @@ flowchart LR
   E --> G[COMMIT] --> H[after-commit notices] --> I[200]
 ```
 
-**Store crate.** `crates/z-billing-store/src/postgres.rs` moves to `postgres/mod.rs`, and a new `postgres/conn.rs` adds connection-level async functions. Each takes `&mut sqlx::PgConnection`, has an `# Errors` doc and contains no begin or commit:
+**Store crate.** `crates/zpay-store/src/postgres.rs` moves to `postgres/mod.rs`, and a new `postgres/conn.rs` adds connection-level async functions. Each takes `&mut sqlx::PgConnection`, has an `# Errors` doc and contains no begin or commit:
 - `get_account`, plus `lock_account`, which does the same read `FOR UPDATE`.
 - `find_account_by_stripe_customer`.
 - `put_account`.
@@ -147,7 +147,7 @@ The matching `PgStore` trait methods delegate to these, so the SQL lives in one 
 
 ### Tests
 
-- A new `crates/z-billing-service/tests/stripe_native_webhooks.rs` uses `#[sqlx::test(migrations = "../z-billing-store/migrations")]` with `#[ignore = "requires disposable PostgreSQL"]`. It follows the same style as `payments_compat.rs:409-491`, with a `TestServer`, a signed `deliver` closure and `tokio::join!`.
+- A new `crates/zpay-service/tests/stripe_native_webhooks.rs` uses `#[sqlx::test(migrations = "../zpay-store/migrations")]` with `#[ignore = "requires disposable PostgreSQL"]`. It follows the same style as `payments_compat.rs:409-491`, with a `TestServer`, a signed `deliver` closure and `tokio::join!`.
   - `invoice_paid_grants_credits_exactly_once` sets `STRIPE_PRICE_PRO=price_fixture_pro` and inserts an account with `stripe_customer_id='cus_native'`. Its event is an `invoice.paid` with `billing_reason` `subscription_cycle` and a Pro line.
   - It first adds a `CHECK (last_monthly_grant_at IS NULL)` constraint. The delivery returns 5xx, and the balance, the ledger rows and `processed_webhooks` all stay empty.
   - It drops the constraint and sends the same event twice concurrently. Both return `{"received":true}`. The balance equals `Plan::Pro.monthly_credits()`, there is exactly one `monthly_allowance` row and one `processed_webhooks` row, and `last_monthly_grant_at` is set.
@@ -158,13 +158,13 @@ The matching `PgStore` trait methods delegate to these, so the SQL lives in one 
 
 ### Checks
 
-- Build with `cargo build -p z-billing-service`.
-- Run `cargo test -p z-billing-service --features rocksdb-backend` and `cargo test -p z-billing-store`.
+- Build with `cargo build -p zpay-service`.
+- Run `cargo test -p zpay-service --features rocksdb-backend` and `cargo test -p zpay-store`.
 - Under `env -i` with the local cluster:
-  - `cargo test -p z-billing-service --features rocksdb-backend --test payments_compat --test stripe_native_webhooks -- --include-ignored`
-  - `cargo test -p z-billing-service --features rocksdb-backend --lib compat:: -- --include-ignored`
-  - `cargo test -p z-billing-store -- --include-ignored`
-- Run `cargo clippy -p z-billing-store -p z-billing-service` with no warnings on new or changed lines. The repo already has pedantic warnings, so this does not demand zero overall.
+  - `cargo test -p zpay-service --features rocksdb-backend --test payments_compat --test stripe_native_webhooks -- --include-ignored`
+  - `cargo test -p zpay-service --features rocksdb-backend --lib compat:: -- --include-ignored`
+  - `cargo test -p zpay-store -- --include-ignored`
+- Run `cargo clippy -p zpay-store -p zpay-service` with no warnings on new or changed lines. The repo already has pedantic warnings, so this does not demand zero overall.
 - Run `rustfmt` only on new files. `webhooks.rs` is not rustfmt-clean today, and unrelated code is not reformatted.
 
 ## Shipping and report

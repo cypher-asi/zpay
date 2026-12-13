@@ -60,6 +60,6 @@ REV87 offered two fixes. This plan uses the first: `invoice.paid` checks what it
 
 ## Verification
 
-- Run `cargo test -p z-billing-service` and `cargo clippy`.
+- Run `cargo test -p zpay-service` and `cargo clippy`.
 - Run the ignored DB tests against a throwaway Postgres in Docker.
 - Ship through the merge queue without touching `.github/workflows` or `vercel.json`.
