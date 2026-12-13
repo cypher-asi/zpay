@@ -75,7 +75,15 @@ pub struct Settings {
     /// `ZOS_API_URL`: zOS API that receives Pro status changes. Used only when
     /// the secret `ZOS_API_INTERNAL_TOKEN` is set.
     pub zos_api_url: Option<&'static str>,
+    /// The PostgreSQL schema that holds zpay's tables; every connection of the
+    /// service and the Vercel function works in it
+    /// ([`z_billing_store::database`]).
+    pub database_schema: &'static str,
 }
+
+/// The schema of zpay's tables in production's `neondb`, created by PR #82's
+/// release (docs/configuration.md, Decisions).
+pub const DATABASE_SCHEMA: &str = "zpay";
 
 /// One subscription plan and how zpay finds its product in Stripe.
 ///
@@ -163,6 +171,7 @@ pub const PRODUCTION: Settings = Settings {
     // The test-mode billing check is not offered in production.
     billing_check_origin: None,
     zos_api_url: Some("https://zosapi.zero.tech"),
+    database_schema: DATABASE_SCHEMA,
 };
 
 /// A developer machine: production's values, except that checkout returns
@@ -241,6 +250,14 @@ mod tests {
             settings.cors_origins.len(),
             "{name}: cors_origins"
         );
+        // Sent unquoted in the connection's startup options.
+        let schema = settings.database_schema;
+        assert!(
+            schema.starts_with(|c: char| c.is_ascii_lowercase())
+                && schema.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_'),
+            "{name}: database_schema"
+        );
+        assert_eq!(config.database_schema, schema, "{name}: database_schema");
     }
 
     /// The metadata values the user set on the live products. Changing one
@@ -276,6 +293,7 @@ mod tests {
         assert_eq!(PRODUCTION.frontend_url, Some("https://zpay.zero.tech"));
         assert_eq!(PRODUCTION.cors_origins.len(), 0);
         assert!(PRODUCTION.billing_check_origin.is_none());
+        assert_eq!(PRODUCTION.database_schema, "zpay");
     }
 
     #[test]

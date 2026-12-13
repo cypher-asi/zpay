@@ -113,9 +113,9 @@ write is logged with the operator's identity.
 `0018` creates four tables and seeds them; it does not alter, lock or add
 triggers to any existing table, and nothing that existed before reads the new
 tables, so existing API behaviour does not change whether or not it has been
-applied. zpay runs no migrations ([configuration.md](configuration.md#decisions)),
-so nothing creates these tables in production; until they exist the catalog
-routes answer 500. The seeds use `ON CONFLICT DO NOTHING`.
+applied. zpay runs no migrations ([configuration.md](configuration.md#decisions));
+in production these tables, with their seeds, are in schema `zpay`, created
+by PR #82's release from the same migrations. The seeds use `ON CONFLICT DO NOTHING`.
 
 ## Decisions
 

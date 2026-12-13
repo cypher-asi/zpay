@@ -104,6 +104,7 @@ fn create_stripe_test_harness() -> Option<(TestServer, UserId)> {
         request_timeout_seconds: 30,
         pricing: z_billing_core::PricingConfig::default(),
         zos_api_url: None,
+        database_schema: z_billing_service::settings::DATABASE_SCHEMA,
         zos_api_internal_token: None,
         mixpanel_token: None,
         anthropic_admin_api_key: None,
