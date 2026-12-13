@@ -2,7 +2,7 @@
 
 From #zpay. The zauth side is **landed and live**: #zauth merged it into
 cypher-asi/zauth `main` with zpay's audience `zpay`, and
-https://zauth.zero.tech runs it (`83a136c`, checked 2026-12-13). Nothing is
+https://zauth.zero.tech runs it (`7db2ff4`, checked 2026-12-13). Nothing is
 left to push to zauth. What remains is the user's: set `SERVICE_CLIENTS` in
 zauth's Production env and redeploy zauth (step B), then aura-gateway's side
 (step C).
@@ -21,12 +21,24 @@ zauth's own runbook is its `docs/integration/service-token-setup.md` and
 The earlier hand-off branches of this repo are replaced by ENG222's, each with
 a `HANDOFF.md` holding the user's steps:
 
-- `aura/zauth-service-tokens-zpay-eng222`: zauth's tree, kept for reference
-  only (already in zauth `main`); its `HANDOFF.md` has the `SERVICE_CLIENTS`
-  steps.
-- `aura/aura-gateway-zauth-zpay-eng222`: aura-gateway's change, still to be
-  pushed to cypher-asi/aura-gateway; its `HANDOFF.md` has the push, env and
-  deploy steps.
+- `aura/zauth-service-tokens-zpay-eng222`, head `7fe45a7`: zauth's tree,
+  kept for reference only (already in zauth `main`); its `HANDOFF.md` has the
+  `SERVICE_CLIENTS` steps.
+
+  | Commit | What |
+  |---|---|
+  | `cef0642` | Sign in to zpay's operator console with zauth: authorization code + PKCE |
+  | `ef1e9d6` | Service tokens: aura-gateway signs in with its machine key for zpay |
+  | `7fe45a7` | Hand-off only: `PR.md` and `HANDOFF.md`, never pushed to zauth |
+
+- `aura/aura-gateway-zauth-zpay-eng222`, head `8ae0b1e`: aura-gateway's
+  change, still to be pushed to cypher-asi/aura-gateway; its `HANDOFF.md` has
+  the push, env and deploy steps.
+
+  | Commit | What |
+  |---|---|
+  | `9e18f67` | feat(billing): call zpay with aura-gateway's own zauth token (on aura-gateway `main`, `ebf0f18`); push this one |
+  | `8ae0b1e` | Hand-off only: `PR.md` and `HANDOFF.md`, never pushed to aura-gateway |
 
 ## 2. What it does
 

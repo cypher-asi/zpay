@@ -255,12 +255,13 @@ holds is its own signing key for zauth, not anything zpay knows.
 **How aura-gateway gets a token (zauth service clients).** zauth's change is
 landed in cypher-asi/zauth `main` with the audience `zpay` (`b6b3166` PKCE,
 `fca9c53` and `f5a2b98` service tokens, `e6a4bef` the audience rename) and
-live on https://zauth.zero.tech (`83a136c`). Nothing is left to push to
+live on https://zauth.zero.tech (`7db2ff4`). Nothing is left to push to
 zauth. zauth's own description is its `docs/integration/service-clients.md`,
 its runbook `docs/integration/service-token-setup.md`. Branch
-`aura/zauth-service-tokens-zpay-eng222` of this repo keeps the same change as
-a reference, with a `HANDOFF.md` of the user's steps; it never goes to zpay
-`main`.
+`aura/zauth-service-tokens-zpay-eng222` of this repo (head `7fe45a7`: PKCE
+`cef0642`, service tokens `ef1e9d6`, then the hand-off commit) keeps the same
+change as a reference, with a `HANDOFF.md` of the user's steps; it never goes
+to zpay `main`.
 
 1. aura-gateway's zauth identity is a **service client**: an entry in zauth's
    `SERVICE_CLIENTS` setting,
@@ -336,10 +337,10 @@ It prints a token.
    `c6f4fde9-84f5-43c0-8080-d3ea50806d9c`.
 3. aura-gateway replaces its old shared API key and its `x-api-key` header with
    the bearer token above, and deploys. The change is built: branch
-   `aura/aura-gateway-zauth-zpay-eng222` of this repo holds it on top of
-   aura-gateway's `main`, with a hand-off commit (`PR.md` and `HANDOFF.md`,
-   the user's push, env and deploy steps) that stays out of aura-gateway (and
-   the branch never goes to zpay `main`). Its settings are `ZPAY_URL` (the
+   `aura/aura-gateway-zauth-zpay-eng222` of this repo (head `8ae0b1e`) holds
+   it as `9e18f67` on top of aura-gateway's `main` (`ebf0f18`), with a hand-off
+   commit (`PR.md` and `HANDOFF.md`, the user's push, env and deploy steps)
+   that stays out of aura-gateway (and the branch never goes to zpay `main`). Its settings are `ZPAY_URL` (the
    renamed billing URL setting), `ZAUTH_URL`, `ZAUTH_IDENTITY_ID`,
    `ZAUTH_MACHINE_ID` and the secret `ZAUTH_MACHINE_KEY`; its old shared API
    key setting is gone; it asks for `audience: "zpay"` in the login
