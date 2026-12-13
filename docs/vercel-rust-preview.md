@@ -20,7 +20,7 @@ The [official Vercel Rust runtime guide](https://vercel.com/docs/functions/runti
 
 The service uses PostgreSQL, zpay's only database; it refuses to start without `DATABASE_URL`. The service's HTTP tests use the store's in-memory `MemoryStore` test double. PostgreSQL keeps billing state outside the process and does not require persistent local disk on the service host. The README requires `DATABASE_URL` for the service and lists additional auth and provider settings. None are needed by the probe.
 
-The adapter requires a PostgreSQL database that already has zpay's tables: zpay runs no migrations ([configuration.md](configuration.md#decisions)). Its pool is bounded at four connections per function instance, not four across all instances. It starts no background sync worker.
+The adapter requires a PostgreSQL database whose schema `zpay` already has zpay's tables: every connection sets `search_path` to `zpay`, on Neon's direct host when `DATABASE_URL` names the pooler, and zpay runs no migrations ([configuration.md](configuration.md#decisions)). At startup it checks that the tables are there; the outcome is logged and shown as `database` in `/health`. Its pool is bounded at four connections per function instance, not four across all instances. It starts no background sync worker.
 
 ## Local billing adapter check
 
@@ -31,7 +31,7 @@ cargo build --offline --locked -p z-billing-vercel --bin billing
 scripts/test-vercel-bridge.py
 ```
 
-The script loads the test schema (`crates/z-billing-store/tests/fixtures/schema.sql`) into a temporary PostgreSQL cluster on a private Unix socket and exercises the loopback bridge with synthetic credentials. Recorded results:
+The script loads the test schema (`crates/z-billing-store/tests/fixtures/schema.sql`) into schema `zpay` of a temporary PostgreSQL cluster on a private Unix socket and exercises the loopback bridge with synthetic credentials. Recorded results:
 
 | Request | Local result |
 |---|---|
@@ -141,13 +141,13 @@ These must hold for every release, automatic or manual. The read-only inspection
    | Git connection | Connected with automatic deployments off, in place | The workflow uploads files and needs no Git connection. |
    | Production domains | Assigned automatically | A new production deployment must take over `zpay.zero.tech`. Vercel turns this off after an Instant Rollback; see "Getting back to the last good deployment". |
    | Production environment variables | `DATABASE_URL` and the other secrets in the README; non-secret settings are code ([configuration.md](configuration.md)) | Read by the function at runtime. The workflow never reads or sets them. A deployment gets the variables that exist when it is created, so a variable added later needs a new release. |
-4. **No database migrations.** The user chose to remove them for now ([configuration.md](configuration.md#decisions)). Neither the release nor the function creates or changes tables; the production database must already have zpay's tables. Until the Aura GitHub App can push workflow changes, `deploy-production` still has a "Migrate production database" step, which runs the placeholder `zpay-migrate`: it contacts no database and exits 0.
+4. **No database migrations.** The user chose to remove them ([configuration.md](configuration.md#decisions)). Neither the release nor the function creates or changes tables; production uses the tables PR #82's release created in schema `zpay` of `neondb`, and future schema changes are hand-run scripts. After each deploy the health check prints `/health`'s `database` detail. Until the Aura GitHub App can push workflow changes, `deploy-production` still has a "Migrate production database" step, which runs the placeholder `zpay-migrate`: it contacts no database and exits 0.
 
 The first automatic release was commit `3922edc` on 2026-12-08 02:25Z ([run 47969940290](https://github.com/cypher-asi/zpay/actions/runs/47969940290)): deployed with the restricted token, promoted to `zpay.zero.tech`, `/health` 200. The function connects to PostgreSQL before it serves anything, so a 200 also means `DATABASE_URL` was present and the database accepted the connection.
 
 Known gaps when automatic releases were switched on, recorded so nobody has to rediscover them:
 
-- **No zpay tables are created anywhere.** zpay runs no migrations, so routes that read or write billing tables fail until the production database has them.
+- **No zpay tables are created anywhere.** zpay runs no migrations; production's tables are the ones in schema `zpay` that PR #82's release created, and a schema change is a hand-run script ([configuration.md](configuration.md#decisions)).
 - **The service endpoints let no service in yet.** `POST /v1/usage`, `/v1/usage/batch`, `/v1/usage/quote`, `/v1/usage/check`, and `POST /v1/credits/signup-grant`, `/daily-grant` and `/referral-grant` accept only a zauth access token for the audience `z-billing` whose identity is an allowed service caller. No environment variable is involved. Until aura-gateway's zauth identity is filled into `AURA_GATEWAY` in `crates/z-billing-service/src/settings.rs` and zauth issues it `z-billing` tokens, those calls answer 403 (or 401 without a valid token). See [configuration.md](configuration.md#aura-gateway-calling-zpay).
 - **Preview deployments would use the production database.** One `DATABASE_URL` variable targets both Production and Preview. Previews are switched off, so nothing uses it today. Give Preview its own database before previews are ever turned back on.
 

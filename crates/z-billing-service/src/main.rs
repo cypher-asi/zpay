@@ -1,13 +1,14 @@
 //! zpay Service - HTTP API for Z Credits and Billing
 //!
 //! This is the main entry point for the zpay service. PostgreSQL is its only
-//! storage backend; `DATABASE_URL` is required.
+//! storage backend; `DATABASE_URL` is required, and zpay's tables are in the
+//! schema of the `database_schema` setting.
 
 use std::sync::Arc;
 
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
-use z_billing_service::{anthropic_cost, create_router, AppState, ServiceConfig};
+use z_billing_service::{anthropic_cost, create_router, database, AppState, ServiceConfig};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -36,18 +37,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         "Service configuration loaded"
     );
 
-    // zpay runs no migrations: the database must already have its tables
-    // (docs/configuration.md, Decisions).
-    tracing::info!("Connecting to PostgreSQL");
-    let pool = sqlx::postgres::PgPoolOptions::new()
-        .max_connections(20)
-        .connect(database_url)
-        .await?;
+    // zpay runs no migrations: its schema must already have its tables
+    // (docs/configuration.md, Decisions). The check is logged, not fatal.
+    tracing::info!(schema = config.database_schema, "Connecting to PostgreSQL");
+    let (pool, check) = database::connect(database_url, config.database_schema, 20).await?;
 
     let store: Arc<dyn z_billing_store::Store> = Arc::new(z_billing_store::PgStore::new(pool));
 
     // Build app state
-    let state = AppState::new(store, config.clone());
+    let state = AppState::new(store, config.clone()).with_database_check(check);
     anthropic_cost::spawn_daily_sync(&config);
 
     // Create the router

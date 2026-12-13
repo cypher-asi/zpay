@@ -1,9 +1,12 @@
 //! Health check handlers.
 
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
+use axum::extract::State;
 use axum::Json;
 use serde::Serialize;
+
+use crate::state::AppState;
 
 /// Health check response.
 #[derive(Debug, Serialize)]
@@ -17,6 +20,11 @@ pub struct HealthResponse {
     /// Full git commit SHA (40 lowercase hex characters) this build was made
     /// from, or `null` when the build did not record one (local builds).
     pub commit: Option<String>,
+    /// Whether zpay found its tables when this instance started: `ok`, or
+    /// what is wrong ([`crate::database`]). Left out when nothing was
+    /// checked. A problem here does not change `status`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub database: Option<String>,
 }
 
 /// Commit recorded at compile time. `scripts/build-vercel-prebuilt.sh` sets
@@ -54,13 +62,15 @@ pub fn resolve_commit(build_time: Option<&str>, runtime: Option<&str>) -> Option
         .map(str::to_ascii_lowercase)
 }
 
-/// Health check endpoint. Static: no database, no side effects.
-pub async fn health() -> Json<HealthResponse> {
+/// Health check endpoint. No database query and no side effects: the
+/// `database` detail is the startup check's outcome.
+pub async fn health(State(state): State<Arc<AppState>>) -> Json<HealthResponse> {
     Json(HealthResponse {
         status: "ok".to_string(),
         service: "z-billing".to_string(),
         version: env!("CARGO_PKG_VERSION").to_string(),
         commit: build_commit().map(str::to_string),
+        database: state.database_check.as_ref().map(|check| check.as_str().to_owned()),
     })
 }
 

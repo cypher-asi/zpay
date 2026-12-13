@@ -75,6 +75,11 @@ def exercise(port, secret, token, receipts):
 
     health = json.loads(request('GET', '/health', 200))
     expect(health['status'], 'ok')
+    # The function's startup check found every table in schema zpay.
+    expect(health.get('database'), 'ok')
+    # A public read of the seeded catalog, through schema zpay.
+    projects = json.loads(request('GET', '/v1/catalog/projects', 200))['projects']
+    expect(sorted(project['slug'] for project in projects), ['wilder-world', 'zero'])
     # null for a local build; the full commit SHA for a production build.
     commit = health['commit']
     if commit is not None and not (len(commit) == 40 and set(commit) <= set('0123456789abcdef')):
@@ -133,8 +138,11 @@ def smoke(tmp):
             pidfile = data/'postmaster.pid'
             return pidfile.exists() and pidfile.read_text().rstrip().endswith('\nready')
         wait_for(db, db_ready)
-        # zpay runs no migrations; load the tables its code expects.
-        run(*psql, '-1', '-f', ROOT/'crates/z-billing-store/tests/fixtures/schema.sql')
+        # zpay runs no migrations; load the tables its code expects into schema
+        # zpay, where the function's connections look, as in production.
+        run(*psql, '-c', 'CREATE SCHEMA zpay')
+        run(*psql, '-1', '-c', 'SET search_path TO zpay',
+            '-f', ROOT/'crates/z-billing-store/tests/fixtures/schema.sql')
         with socket.socket() as probe:
             probe.bind(('127.0.0.1', 0))
             port = probe.getsockname()[1]
@@ -152,9 +160,10 @@ def smoke(tmp):
                         and f'pid={bridge.pid},' in listeners[0])
             wait_for(bridge, bridge_ready)
             commit = exercise(port, secret, token, lambda: run(*psql, '-c',
-                              'SELECT event_id, source FROM processed_webhooks'))
+                              'SELECT event_id, source FROM zpay.processed_webhooks'))
             expect(bridge.poll(), None)
-            print(f'PASS: billing pid {bridge.pid} on 127.0.0.1:{port}; health 200 (commit {commit}), missing 404, '
+            print(f'PASS: billing pid {bridge.pid} on 127.0.0.1:{port}; health 200 (commit {commit}, database ok), '
+                  'catalog 200, missing 404, '
                   'scheduler disabled 503; signed 200, modified signature 400, replay 200; one stripe receipt')
 
 

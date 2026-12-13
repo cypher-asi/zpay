@@ -46,6 +46,10 @@ pub struct AppState {
 
     /// Broadcast channel for real-time balance updates.
     pub balance_tx: tokio::sync::broadcast::Sender<String>,
+
+    /// What the startup check of the database found, reported by `/health`;
+    /// `None` when nothing was checked (tests that bring their own store).
+    pub database_check: Option<crate::database::DatabaseCheck>,
 }
 
 impl AppState {
@@ -119,7 +123,15 @@ impl AppState {
             stripe,
             stripe_test,
             balance_tx,
+            database_check: None,
         }
+    }
+
+    /// The same state, reporting `check` in `/health`.
+    #[must_use]
+    pub fn with_database_check(mut self, check: crate::database::DatabaseCheck) -> Self {
+        self.database_check = Some(check);
+        self
     }
 
     /// Check if Lago is configured.

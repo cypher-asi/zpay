@@ -40,6 +40,7 @@ operator console's readiness check still use them.
 | Plan products and prices (formerly `STRIPE_PRICE_PRO`, `STRIPE_PRICE_PRO_LEGACY`, `STRIPE_PRICE_CRUSADER`, `STRIPE_PRICE_SAGE`, `STRIPE_TEST_PRICE_PRO`) | `stripe_plans` (`STRIPE_PLANS`) | Plan keys and names only, no Stripe ids | Looked up in Stripe; see [Stripe plans](#stripe-plans). |
 | `BILLING_CHECK_ENABLED` + `BILLING_CHECK_ORIGIN` | `billing_check_origin` | `None`: page not mounted | Production returned 404 for `/operator/billing-check` before this change. Set an `https` origin to mount it. |
 | `ZOS_API_URL` | `zos_api_url` | `https://zosapi.zero.tech` | The zOS API used across the org (zos hard-codes it). Calls are made only when the secret `ZOS_API_INTERNAL_TOKEN` is set. |
+| Database schema (new; never an environment variable) | `database_schema` (`DATABASE_SCHEMA`) | `zpay` | The schema in `neondb` that holds zpay's tables, created by PR #82's release; every connection sets `search_path` to it (see [Decisions](#decisions)). `LOCAL` uses it too: load the test schema into schema `zpay` of a local database (`CREATE SCHEMA zpay`, then `psql -1 -c 'SET search_path TO zpay' -f crates/z-billing-store/tests/fixtures/schema.sql`). |
 | `LISTEN_ADDR` | `listen_addr` | `0.0.0.0:8080` | The previous default; the Vercel function binds Vercel's port instead. |
 | `MAX_BODY_BYTES` | `max_body_bytes` | 1 MiB | The previous default. |
 | `REQUEST_TIMEOUT_SECONDS` | `request_timeout_seconds` | 30 | The previous default. |
@@ -167,7 +168,7 @@ service reads. Set them in Vercel (Production) or, locally, in your shell.
 
 | Variable | Needed | Purpose |
 |---|---|---|
-| `DATABASE_URL` | Yes: the service refuses to start without it | PostgreSQL connection string, as Vercel's Neon integration set it (store `zpay_production_db`, Postgres database `neondb`). zpay runs no migrations, so the database must already have zpay's tables (see [Decisions](#decisions)) |
+| `DATABASE_URL` | Yes: the service refuses to start without it | PostgreSQL connection string, as Vercel's Neon integration set it (store `zpay_production_db`, Postgres database `neondb`). zpay works in its schema `zpay` there and runs no migrations, so the schema must already have zpay's tables (see [Decisions](#decisions)) |
 | `STRIPE_API_KEY` | For payments | Live Stripe secret key (or `.secrets/stripe.json`) |
 | `STRIPE_WEBHOOK_SECRET` | For payments | Signing secret of `POST /webhooks/stripe` |
 | `STRIPE_TEST_API_KEY`, `STRIPE_TEST_WEBHOOK_SECRET` | No | The separate Stripe test account (docs/operator-stripe-modes.md) |
@@ -357,12 +358,25 @@ or change what customers are charged or granted:
 
 `SANDBOX_BROWSER_FIXTURE_PATH` is a hook for the local browser suite only.
 
-## What fails without zpay tables
+## When zpay's tables are missing
 
-zpay runs no migrations, and production's database has no zpay tables (see
-[Decisions](#decisions)). Routes that never touch the database keep working:
-`/health`, the checkout and portal return pages, the operator console shell,
-sign-in (`/operator/api/sign-in*`), the signed-out answer of
+zpay runs no migrations: in production its tables are in schema `zpay` of
+`neondb`, created by PR #82's release (see [Decisions](#decisions)), and
+every zpay connection works in that schema. At startup the service and the
+Vercel function check that the session's `search_path` is `zpay`, that the
+schema exists and the role in `DATABASE_URL` may use it, and that every table
+zpay uses is there and can be selected from and inserted into
+(`z_billing_store::database::check_schema`). The outcome is logged (an
+`ERROR` line beginning "zpay cannot use its tables" names what is wrong and
+the `GRANT` to run when a privilege is missing) and reported as `database`
+in `GET /health`: `"ok"`, or the problem, as checked when that instance
+started. A failed check does not stop the service, and `status` stays
+`"ok"`; `scripts/check-vercel-health.sh` prints the detail after each
+deploy, as a warning when it is not `ok`.
+
+If the tables are missing, routes that never touch the database keep
+working: `/health`, the checkout and portal return pages, the operator
+console shell, sign-in (`/operator/api/sign-in*`), the signed-out answer of
 `/operator/api/session`, and every request turned away before its handler
 (missing or invalid tokens, bad signatures). Everything that reads or writes
 billing data answers an error ("relation ... does not exist"), typically 500:
@@ -393,37 +407,49 @@ billing data answers an error ("relation ... does not exist"), typically 500:
 
 ## Decisions
 
-- **zpay has no database migrations, for now.** The user chose to remove
-  them entirely: the SQL migration files, `migrate.rs` and its upgrade
-  logic, the release's "Migrate production database" step with its
-  database-name, pooler and checksum guard, and the long-running service's
-  migration at startup. zpay connects to `DATABASE_URL` as it is given and
-  expects its tables to be there already; nothing in zpay creates them.
-  Production therefore has no zpay tables: in `public` of `neondb`, where
-  zpay now looks, none exist, so every route that reads or writes billing
-  data fails there (see [What fails without zpay
-  tables](#what-fails-without-zpay-tables)).
+- **Production uses schema `zpay`; no migrations run on deploy** (decided
+  by the user). zpay's tables in production are the ones PR #82's release
+  created in schema `zpay` of `neondb` (the Postgres database in the Vercel
+  Neon store `zpay_production_db`, which `DATABASE_URL` names), from the
+  migrations 0001-0018 that `crates/z-billing-store/tests/fixtures/schema.sql`
+  holds, with their records in `zpay._sqlx_migrations`. The same database
+  holds other software's tables (zauth's zid in `public`, Neon Auth in
+  `neon_auth`); zpay touches only its own schema. The schema is the
+  `database_schema` setting (`settings.rs`), not a secret. Every connection
+  of the service and the Vercel function sets `search_path` to it in the
+  startup packet (`z_billing_store::database::connect_options`). Neon's
+  pooler refuses that startup option, so a Neon `-pooler` host in
+  `DATABASE_URL` is replaced by its direct host, which takes the same
+  credentials; the function keeps at most four connections per instance.
+  zpay creates no tables and runs no migrations: the user removed the SQL
+  migration files, `migrate.rs`, the long-running service's migration at
+  startup and the release's migrate step with its guards (PR #84), and that
+  stays. **Future schema changes are hand-run scripts:** SQL written for the
+  change, reviewed, and run against `neondb` by someone with access, before
+  the code that needs it is deployed. Each such script also updates
+  `tests/fixtures/schema.sql` so tests match production. Never drop schema
+  `zpay`: it holds production's billing data. (This replaces the decision of
+  the same day that production had no zpay tables, made when zpay looked in
+  `public`, and the guarded drop script for schema `zpay`, now removed.)
+  Until the Aura GitHub App can push workflow changes,
+  `.github/workflows/ci.yml` still has the migrate step; `zpay-migrate` is a
+  placeholder that contacts no database and exits 0, so that step changes
+  nothing.
 - **Tests create their own tables, in test-only setup** (decided by COO9).
   Tests and the bridge smoke test create the tables they need themselves,
   from `crates/z-billing-store/tests/fixtures/schema.sql`, in their own
   disposable databases: `#[sqlx::test(migrations = false, fixtures(...))]`,
-  `sqlx::raw_sql(include_str!(...))` in test helpers, and `psql -f` in
-  `scripts/test-vercel-bridge.py` against its private throwaway cluster.
-  That setup stays out of the service, the Vercel function, the release
-  and anything that touches production: no non-test code includes the
-  file, the deploy job never runs it, and it must not be used to create
-  tables in production. This replaces two earlier decisions
-  made the same day: the advice in PR #81 to swap the GitHub secret for a
+  `sqlx::raw_sql(include_str!(...))` in test helpers (both in `public`, with
+  pools the tests open themselves), and `psql -f` into schema `zpay` in
+  `scripts/test-vercel-bridge.py` against its private throwaway cluster, so
+  the real function finds them where production keeps them. That setup stays
+  out of the service, the Vercel function, the release and anything that
+  touches production: no non-test code includes the file, the deploy job
+  never runs it, and it must not be used to create tables in production.
+  This also replaces the advice in PR #81 to swap the GitHub secret for a
   direct URL naming a database `zpay_production_db` (no such Postgres
   database exists; the Vercel Neon store has that name and the database
-  inside it is `neondb`, which the secret names correctly), and zpay's own
-  schema `zpay` in that database (PR #82). PR #82's release did create
-  schema `zpay` with zpay's tables and its own `_sqlx_migrations` in
-  production's `neondb`; zpay no longer looks there, and it was left in
-  place because dropping it is the user's call. Until the Aura GitHub App
-  can push workflow changes, `.github/workflows/ci.yml` still has the
-  migrate step; `zpay-migrate` is a placeholder that contacts no database
-  and exits 0, so that step changes nothing.
+  inside it is `neondb`, which the secret names correctly).
 - **The operators are an environment variable, an exception to settings in
   code.** The user chose to keep `OPERATOR_IDENTITY_IDS` in the zpay Vercel
   project's environment rather than as a constant in `settings.rs`, so who
