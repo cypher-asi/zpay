@@ -5,16 +5,17 @@ Usage: scripts/with-throwaway-postgres.py COMMAND [ARG...]
 
 Makes a new cluster in a temporary folder with the server binaries in
 `/usr/bin/pg_config --bindir`, listening on 127.0.0.1 at a free port (and a
-private Unix socket), trusting local connections as user `postgres`. Runs
+private Unix socket), requiring a password like CI. Runs
 COMMAND with DATABASE_URL naming it, then stops the server and deletes the
 folder. Exits with COMMAND's status.
 
-No secret is involved and nothing outside the temporary folder is touched.
+The password is generated for this run and nothing outside the temporary folder is touched.
 Must run as a non-root user (initdb refuses root). scripts/ci-check.sh uses
 it for the PostgreSQL tests when DATABASE_URL isn't set.
 """
 import os
 from pathlib import Path
+import secrets
 import signal
 import socket
 import subprocess
@@ -40,8 +41,15 @@ def main():
         tmp = Path(tmp)
         data, sock = tmp / 'data', tmp / 'socket'
         sock.mkdir(mode=0o700)
-        subprocess.run([bindir / 'initdb', '-D', data, '-U', 'postgres', '--auth=trust',
+        # Match CI's PostgreSQL 16 service: trust would let a test role
+        # created without a password log in even though CI rejects it.
+        password = secrets.token_hex(24)
+        pwfile = tmp / 'password'
+        pwfile.write_text(password + '\n')
+        subprocess.run([bindir / 'initdb', '-D', data, '-U', 'postgres',
+                        '--auth=scram-sha-256', '--pwfile', pwfile,
                         '--no-sync', '-E', 'UTF8'], check=True, stdout=subprocess.DEVNULL)
+        pwfile.unlink()
         port = free_port()
         log = (tmp / 'postgres.log').open('w')
         server = subprocess.Popen(
@@ -59,7 +67,7 @@ def main():
                 if time.monotonic() > deadline:
                     sys.exit('with-throwaway-postgres: postgres did not become ready in 30s')
                 time.sleep(0.05)
-            url = f'postgres://postgres@127.0.0.1:{port}/postgres'
+            url = f'postgres://postgres:{password}@127.0.0.1:{port}/postgres'
             print(f'with-throwaway-postgres: PostgreSQL ready on 127.0.0.1:{port}', flush=True)
             return subprocess.run(sys.argv[1:], env=dict(os.environ, DATABASE_URL=url)).returncode
         finally:
