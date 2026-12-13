@@ -31,7 +31,7 @@ operator console's readiness check still use them.
 | Setting | Field in `settings.rs` | Production value | Source |
 |---|---|---|---|
 | `AUTH_BASE_URL` | `auth_base_url` | `https://zauth.zero.tech` | zauth serves its API on the sign-in origin (`vercel.json` routes everything to `zid-server`); `GET https://zauth.zero.tech/.well-known/jwks.json` answers with zauth's Ed25519 key. |
-| `AUTH_ISSUER` | `auth_issuer` | `None` (= `AUTH_BASE_URL`) | zauth's production `JWT_ISSUER` is not in any repo; see "Still unknown". |
+| `AUTH_ISSUER` | `auth_issuer` | `Some("https://zauth.zero.tech")` | Set by the user. It equals `AUTH_BASE_URL` and is written out to be explicit. zauth's production `JWT_ISSUER` must be exactly this. zauth's code default is `https://zid.zero.tech` (`zid-server/src/config.rs`), and nothing in zauth's repo sets it for production, so zauth's Vercel environment must set it. No production token's `iss` has been observed yet. |
 | `AUTH_AUDIENCE` | `auth_audience` | `zpay` | zpay's token audience (docs/operator-identity.md). |
 | Service callers (replaces the `ZPAY_API_KEY` secret) | `service_callers` | `[AURA_GATEWAY]`, with `AURA_GATEWAY.identity_id` = `c6f4fde9-84f5-43c0-8080-d3ea50806d9c` (`AURA_GATEWAY_IDENTITY`) | aura-gateway is the only service that calls zpay; that is its zauth service identity, posted by the user (see [aura-gateway: calling zpay](#aura-gateway-calling-zpay)). |
 | `ZERO_SIGN_IN_*` | `zero_sign_in_redirect` | Off | zauth does not serve `/oauth/authorize` yet. The agreed values are ready in `ZAUTH_REDIRECT_SIGN_IN` (`https://zauth.zero.tech/oauth/authorize`, `zpay-operator`, `https://zpay.zero.tech/operator/api/sign-in/callback`); switch it on when zauth ships the flow. |
@@ -329,8 +329,9 @@ It prints a token.
    Production `SERVICE_CLIENTS` to
    `[{"client_id":"aura-gateway","identity_id":"c6f4fde9-84f5-43c0-8080-d3ea50806d9c","audience":"zpay"}]`
    (or changes an earlier entry's `audience` to `zpay`) and redeploys zauth. zauth's `JWT_ISSUER` must equal
-   zpay's `AUTH_ISSUER` (zauth defaults to `https://zid.zero.tech`, zpay to
-   `AUTH_BASE_URL`).
+   zpay's `AUTH_ISSUER`, `https://zauth.zero.tech` (zauth's code default is
+   `https://zid.zero.tech`, so zauth's Production environment must set
+   `JWT_ISSUER=https://zauth.zero.tech`).
 2. Put that identity UUID in `AURA_GATEWAY.identity_id` in
    `crates/zpay-service/src/settings.rs`, run
    `cargo test -p zpay-service --lib settings` and ship. **Done:**
