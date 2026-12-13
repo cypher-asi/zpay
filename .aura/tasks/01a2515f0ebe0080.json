@@ -7,7 +7,7 @@
   "items": [
     {
       "id": "render-test",
-      "content": "After review, deploy the verified revision to Render with test-mode Stripe and verify health and billing before production rollout. (needs you: Connect this session to Render with inspect/deploy access for z-billing; do not paste credentials.)",
+      "content": "After review, deploy the verified revision to Render with test-mode Stripe and verify health and billing before production rollout. (needs you: Connect this session to Render with inspect/deploy access for zpay; do not paste credentials.)",
       "state": "closed",
       "assignee": "ENG56"
     },
@@ -74,7 +74,7 @@
       "assignee": "ENG67"
     }
   ],
-  "summary": "ENG67 is setting up Vercel on this computer using the official guide. If setup requires your sign-in, I’ll share the authorization step. This won’t deploy `z-billing` or change Render.",
+  "summary": "ENG67 is setting up Vercel on this computer using the official guide. If setup requires your sign-in, I’ll share the authorization step. This won’t deploy `zpay` or change Render.",
   "updated_ms": 1796661567524,
   "created_ms": 1796661513918
 }

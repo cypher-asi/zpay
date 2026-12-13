@@ -7,7 +7,7 @@
   "items": [
     {
       "id": "render-test",
-      "content": "Superseded: do not deploy z-billing to Render.",
+      "content": "Superseded: do not deploy zpay to Render.",
       "state": "cancelled",
       "assignee": "ENG56"
     },

@@ -2,7 +2,7 @@
 """Check that operator-app/workflows.json covers every mounted ingress route.
 
 Walks the axum router built by `create_router` in
-crates/z-billing-service/src/routes.rs, following `.route(...)` method
+crates/zpay-service/src/routes.rs, following `.route(...)` method
 chains (`get(a).post(b)`, fully qualified `axum::routing::get`, and helper
 functions that return a MethodRouter), `.nest(prefix, ...)` and
 `.merge(...)`, `let` bindings and router-returning functions in other
@@ -31,7 +31,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-SRC = ROOT / "crates" / "z-billing-service" / "src"
+SRC = ROOT / "crates" / "zpay-service" / "src"
 CATALOG = HERE / "workflows.json"
 
 METHODS = {"get", "post", "put", "patch", "delete", "head", "options", "trace"}

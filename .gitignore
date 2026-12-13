@@ -9,6 +9,7 @@ vercel-static/operator/
 node_modules/
 operator-app/e2e/__pycache__/
 operator-app/__pycache__/
+scripts/__pycache__/
 
 # IDE and editor files
 .idea/

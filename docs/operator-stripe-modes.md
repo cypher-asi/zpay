@@ -92,7 +92,7 @@ explains how the two are kept apart and how to turn test mode on.
 4. Set the two secrets in Vercel (Production):
    - `STRIPE_TEST_API_KEY`
    - `STRIPE_TEST_WEBHOOK_SECRET`
-5. In `PRODUCTION` in `crates/z-billing-service/src/settings.rs`
+5. In `PRODUCTION` in `crates/zpay-service/src/settings.rs`
    ([configuration.md](configuration.md)), set:
    - to show the page: `billing_check_origin` (`BILLING_CHECK_ENABLED` and
      `BILLING_CHECK_ORIGIN`), plus working zero sign in settings. The
@@ -104,7 +104,7 @@ explains how the two are kept apart and how to turn test mode on.
 
 ## Tests
 
-- `cargo test -p z-billing-service --lib state::tests`: selecting the test
+- `cargo test -p zpay-service --lib state::tests`: selecting the test
   account (missing, live key in the test slot, shared webhook secret, valid).
 - `cargo test --workspace --test stripe_test_mode`, no database, covering:
   - live only: no test routes, `/health` and `/webhooks/stripe` unchanged
@@ -120,6 +120,6 @@ explains how the two are kept apart and how to turn test mode on.
   `stripe_test_mode_postgres`: test events are stored once with
   `livemode = false`, every live table is unchanged, the readback shows only
   test records, and the database refuses live-mode rows.
-- `cargo test -p z-billing-service --test operator_console`: live console
+- `cargo test -p zpay-service --test operator_console`: live console
   actions refuse test keys and the test account (503, no Stripe request), and
   refuse test-mode sessions, customers and prices from Stripe.

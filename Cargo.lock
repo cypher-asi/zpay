@@ -3274,107 +3274,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "z-billing-client"
-version = "0.1.0"
-dependencies = [
- "chrono",
- "reqwest",
- "serde",
- "serde_json",
- "thiserror 1.0.69",
- "tokio",
- "tracing",
- "wiremock",
- "z-billing-core",
-]
-
-[[package]]
-name = "z-billing-core"
-version = "0.1.0"
-dependencies = [
- "chrono",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 1.0.69",
- "ulid",
- "uuid",
-]
-
-[[package]]
-name = "z-billing-lago"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
- "thiserror 1.0.69",
- "tokio",
- "tracing",
-]
-
-[[package]]
-name = "z-billing-service"
-version = "0.1.0"
-dependencies = [
- "async-trait",
- "axum 0.7.9",
- "axum-test",
- "base64",
- "chrono",
- "futures",
- "getrandom 0.2.17",
- "hex",
- "hmac",
- "jsonwebtoken",
- "reqwest",
- "serde",
- "serde_json",
- "sha2",
- "sqlx",
- "thiserror 1.0.69",
- "tokio",
- "tower 0.4.13",
- "tower-http 0.5.2",
- "tracing",
- "tracing-subscriber",
- "uuid",
- "wiremock",
- "z-billing-core",
- "z-billing-store",
-]
-
-[[package]]
-name = "z-billing-store"
-version = "0.1.0"
-dependencies = [
- "chrono",
- "serde",
- "serde_json",
- "sqlx",
- "thiserror 1.0.69",
- "tokio",
- "tracing",
- "uuid",
- "z-billing-core",
-]
-
-[[package]]
-name = "z-billing-vercel"
-version = "0.1.0"
-dependencies = [
- "axum 0.8.9",
- "serde_json",
- "sqlx",
- "tokio",
- "tower 0.5.3",
- "tracing",
- "tracing-subscriber",
- "vercel_runtime",
- "z-billing-service",
- "z-billing-store",
-]
-
-[[package]]
 name = "zerocopy"
 version = "0.8.37"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3459,3 +3358,104 @@ name = "zmij"
 version = "1.0.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3ff05f8caa9038894637571ae6b9e29466c1f4f829d26c9b28f869a29cbe3445"
+
+[[package]]
+name = "zpay-client"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "thiserror 1.0.69",
+ "tokio",
+ "tracing",
+ "wiremock",
+ "zpay-core",
+]
+
+[[package]]
+name = "zpay-core"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 1.0.69",
+ "ulid",
+ "uuid",
+]
+
+[[package]]
+name = "zpay-lago"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 1.0.69",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "zpay-service"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum 0.7.9",
+ "axum-test",
+ "base64",
+ "chrono",
+ "futures",
+ "getrandom 0.2.17",
+ "hex",
+ "hmac",
+ "jsonwebtoken",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2",
+ "sqlx",
+ "thiserror 1.0.69",
+ "tokio",
+ "tower 0.4.13",
+ "tower-http 0.5.2",
+ "tracing",
+ "tracing-subscriber",
+ "uuid",
+ "wiremock",
+ "zpay-core",
+ "zpay-store",
+]
+
+[[package]]
+name = "zpay-store"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "thiserror 1.0.69",
+ "tokio",
+ "tracing",
+ "uuid",
+ "zpay-core",
+]
+
+[[package]]
+name = "zpay-vercel"
+version = "0.1.0"
+dependencies = [
+ "axum 0.8.9",
+ "serde_json",
+ "sqlx",
+ "tokio",
+ "tower 0.5.3",
+ "tracing",
+ "tracing-subscriber",
+ "vercel_runtime",
+ "zpay-service",
+ "zpay-store",
+]

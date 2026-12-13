@@ -41,10 +41,10 @@ node --test operator-app/test.mjs operator-app/fixture-access.mjs \
   operator-app/billing-scenarios.test.mjs operator-app/operations-scenarios.test.mjs \
   operator-app/fixture-server.mjs
 python3 operator-app/check-coverage.py
-cargo test --offline --locked -p z-billing-service --features test-auth --test console_workflows
-cargo test --offline --locked -p z-billing-service \
+cargo test --offline --locked -p zpay-service --features test-auth --test console_workflows
+cargo test --offline --locked -p zpay-service \
   --test operator_check --test operator_console --test operator_session --test stripe_test_mode
-cargo test --offline --locked -p z-billing-vercel --test vercel_config
+cargo test --offline --locked -p zpay-vercel --test vercel_config
 python3 tests/operator_packaging.py
 timeout -k 5s 180s /home/boxd/.venv-cloak/bin/python operator-app/e2e/test_browser.py
 timeout -k 5s 330s /home/boxd/.venv-cloak/bin/python operator-app/e2e/test_sandbox_browser.py

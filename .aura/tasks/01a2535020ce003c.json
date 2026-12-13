@@ -7,7 +7,7 @@
   "items": [
     {
       "id": "render-test",
-      "content": "Superseded: do not deploy z-billing to Render.",
+      "content": "Superseded: do not deploy zpay to Render.",
       "state": "cancelled",
       "assignee": "ENG56"
     },
@@ -295,7 +295,7 @@
     },
     {
       "id": "prod-db-migrations",
-      "content": "Establish whether the production database has every migration main expects; it could not be read by the inspection (DATABASE_URL is write-only in Vercel), so ENG114 reports what the first deploy shows and what the user would have to supply if it stays unknown (needs you: Run `sqlx migrate run --source crates/z-billing-store/migrations` with DATABASE_URL set to the production database (it applies only what is missing), or confirm the database is already migrated. Nobody else can: the URL is a Sensitive variable Vercel never returns.)",
+      "content": "Establish whether the production database has every migration main expects; it could not be read by the inspection (DATABASE_URL is write-only in Vercel), so ENG114 reports what the first deploy shows and what the user would have to supply if it stays unknown (needs you: Run `sqlx migrate run --source crates/zpay-store/migrations` with DATABASE_URL set to the production database (it applies only what is missing), or confirm the database is already migrated. Nobody else can: the URL is a Sensitive variable Vercel never returns.)",
       "state": "closed"
     },
     {

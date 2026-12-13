@@ -27,7 +27,7 @@
       }
     }
   ],
-  "summary": "I could not verify `aura-gateway` billing calls from gateway source. `z-billing/README.md:9` names **`aura-router`** as the caller that checks balances and debits credits; it is not evidence of what `aura-gateway` sends.",
+  "summary": "I could not verify `aura-gateway` billing calls from gateway source. `zpay/README.md:9` names **`aura-router`** as the caller that checks balances and debits credits; it is not evidence of what `aura-gateway` sends.",
   "updated_ms": 1796614922366,
   "created_ms": 1796613871460
 }

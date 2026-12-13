@@ -30,7 +30,7 @@
       }
     }
   ],
-  "summary": "Verified `github.com/cypher-asi/z-billing`: GitHub already defaults to `main`. Its live tip `23e7844` is exactly two commits ahead of the channel’s `90b6d560`, with no divergence. No default switch is needed.",
+  "summary": "Verified `github.com/cypher-asi/zpay`: GitHub already defaults to `main`. Its live tip `23e7844` is exactly two commits ahead of the channel’s `90b6d560`, with no divergence. No default switch is needed.",
   "updated_ms": 1796658806234,
   "created_ms": 1796658764934
 }

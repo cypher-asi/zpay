@@ -31,7 +31,7 @@
       }
     }
   ],
-  "summary": "[PR #15](https://github.com/cypher-asi/z-billing/pull/15) landed on `master` at `52fc3c470d7bb951e18c8ef7a08a3f1af1111db7`. Only test files changed; Render configuration was untouched, and no deployment was initiated.",
+  "summary": "[PR #15](https://github.com/cypher-asi/zpay/pull/15) landed on `master` at `52fc3c470d7bb951e18c8ef7a08a3f1af1111db7`. Only test files changed; Render configuration was untouched, and no deployment was initiated.",
   "updated_ms": 1796623320233,
   "created_ms": 1796622903045
 }

@@ -1,10 +1,10 @@
-# Z-Billing v0.1.0 - Identifier Types
+# zpay v0.1.0 - Identifier Types
 
-This document specifies the identifier types used throughout z-billing.
+This document specifies the identifier types used throughout zpay.
 
 ## Overview
 
-Z-Billing uses strongly-typed identifiers to prevent accidental mixing of ID types:
+zpay uses strongly-typed identifiers to prevent accidental mixing of ID types:
 
 | Type            | Format | Length   | Source                     |
 |-----------------|--------|----------|----------------------------|
@@ -40,7 +40,7 @@ User IDs are extracted from the `sub` (subject) claim of ZID JWT tokens:
 ```json
 {
   "sub": "550e8400-e29b-41d4-a716-446655440000",
-  "aud": "z-billing",
+  "aud": "zpay",
   "iss": "https://zid.zero.tech",
   "exp": 1735689600,
   "iat": 1735603200

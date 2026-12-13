@@ -8,7 +8,7 @@ starts nothing and calls nothing.
 ## Method
 
 The script walks the router built by `create_router` in
-`crates/z-billing-service/src/routes.rs`. It follows `.route(...)` method
+`crates/zpay-service/src/routes.rs`. It follows `.route(...)` method
 chains such as `get(a).post(b)`, `.nest(prefix, ...)`, `.merge(...)`, `let`
 bindings and router-returning functions in `compat/*` and
 `handlers/operator.rs`. It then checks that:

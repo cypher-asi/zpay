@@ -7,7 +7,7 @@
   "items": [
     {
       "id": "render-test",
-      "content": "Superseded: do not deploy z-billing to Render.",
+      "content": "Superseded: do not deploy zpay to Render.",
       "state": "cancelled",
       "assignee": "ENG56"
     },
@@ -200,7 +200,7 @@
       "state": "closed"
     }
   ],
-  "summary": "The stash and pull reported success, but the local Git monitor still shows the old commit. **Don’t stash again or reset.** Run `git -C /home/n3o/code/z-billing rev-parse --short=8 HEAD` in your terminal. If it prints `c0219816`, the fast-forward succeeded; leave the stash in place. If it prints a different SHA, send that value before changing anything.",
+  "summary": "The stash and pull reported success, but the local Git monitor still shows the old commit. **Don’t stash again or reset.** Run `git -C /home/n3o/code/zpay rev-parse --short=8 HEAD` in your terminal. If it prints `c0219816`, the fast-forward succeeded; leave the stash in place. If it prints a different SHA, send that value before changing anything.",
   "updated_ms": 1796681780904,
   "created_ms": 1796674687294
 }

@@ -1,11 +1,11 @@
 {
   "id": "01a251753b4e000a",
-  "title": "repo has been renamed to zbilling from z-billing",
+  "title": "repo has been renamed to zpay from zpay",
   "state": "closed",
   "agent_id": "9aa87f9ffe103889e8949818fa57debe9be5d7a29a4459274654e414f72e8143",
   "agent_name": "coordinator",
   "items": [],
-  "summary": "I’ll use [`cypher-asi/zbilling`](https://github.com/cypher-asi/zbilling) for repository links going forward. I’ve notified ENG67 so the Vercel handoff uses the new name.",
+  "summary": "I’ll use [`cypher-asi/zpay`](https://github.com/cypher-asi/zpay) for repository links going forward. I’ve notified ENG67 so the Vercel handoff uses the new name.",
   "updated_ms": 1796662976017,
   "created_ms": 1796662967118
 }

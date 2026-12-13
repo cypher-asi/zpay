@@ -1,6 +1,6 @@
 [workspace]
 members = ["crates/*"]
-default-members = [".", "crates/z-billing-service"]
+default-members = [".", "crates/zpay-service"]
 resolver = "2"
 
 [workspace.package]
@@ -47,7 +47,7 @@ all = "warn"
 pedantic = "warn"
 
 [package]
-name = "z-billing-vercel"
+name = "zpay-vercel"
 version.workspace = true
 edition.workspace = true
 publish = false
@@ -64,8 +64,8 @@ tower = "0.5"
 tracing.workspace = true
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 vercel_runtime = { version = "2.4.1", features = ["axum"] }
-z-billing-service = { path = "crates/z-billing-service" }
-z-billing-store = { path = "crates/z-billing-store" }
+zpay-service = { path = "crates/zpay-service" }
+zpay-store = { path = "crates/zpay-store" }
 
 [dev-dependencies]
 # tests/vercel_config.rs parses vercel.json. Not built for the Vercel function.

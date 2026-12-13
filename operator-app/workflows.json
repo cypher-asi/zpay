@@ -5,7 +5,7 @@
     "category": "Accounts",
     "kind": "read",
     "description": "Reads the fixture holder's native account (holder, plan, status) from the fixture ledger. Disposable in-memory simulation, not provider settlement or production authorization.",
-    "evidence": "crates/z-billing-service/src/routes.rs nests api_routes at /v1: .route(\"/accounts/me\", get(accounts::get_account)).",
+    "evidence": "crates/zpay-service/src/routes.rs nests api_routes at /v1: .route(\"/accounts/me\", get(accounts::get_account)).",
     "routes": [
       "GET /v1/accounts/me"
     ]
@@ -16,7 +16,7 @@
     "category": "Credits",
     "kind": "read",
     "description": "Reads the fixture holder's native credit balance in cents from the fixture ledger. Disposable in-memory simulation, not provider settlement or production authorization.",
-    "evidence": "crates/z-billing-service/src/routes.rs: .route(\"/credits/balance\", get(credits::get_balance)) under /v1.",
+    "evidence": "crates/zpay-service/src/routes.rs: .route(\"/credits/balance\", get(credits::get_balance)) under /v1.",
     "routes": [
       "GET /v1/credits/balance"
     ]
@@ -27,7 +27,7 @@
     "category": "Credits",
     "kind": "read",
     "description": "Reads recent ledger entries scoped to the fixture holder only; payment history is represented by those same fixture entries. Disposable in-memory simulation, not provider settlement or production authorization.",
-    "evidence": "crates/z-billing-service/src/routes.rs: .route(\"/credits/transactions\", get(credits::list_transactions)) and .route(\"/payments\", get(credits::list_payments)) under /v1.",
+    "evidence": "crates/zpay-service/src/routes.rs: .route(\"/credits/transactions\", get(credits::list_transactions)) and .route(\"/payments\", get(credits::list_payments)) under /v1.",
     "routes": [
       "GET /v1/credits/transactions",
       "GET /v1/payments"
@@ -39,7 +39,7 @@
     "category": "Usage",
     "kind": "read",
     "description": "Quotes a fixed usage request and checks it against the balance without debiting; the balance must be unchanged afterwards. Disposable in-memory simulation, not provider settlement or production authorization.",
-    "evidence": "crates/z-billing-service/src/routes.rs usage_routes nested at /v1/usage: .route(\"/quote\", post(usage::quote_usage)), .route(\"/check\", post(usage::check_balance)).",
+    "evidence": "crates/zpay-service/src/routes.rs usage_routes nested at /v1/usage: .route(\"/quote\", post(usage::quote_usage)), .route(\"/check\", post(usage::check_balance)).",
     "routes": [
       "POST /v1/usage/quote",
       "POST /v1/usage/check"
@@ -51,7 +51,7 @@
     "category": "Reports",
     "kind": "read",
     "description": "Builds aggregate-only counts over fixture subscription and payment rows (no per-user rows or identifiers). Disposable in-memory simulation, not provider settlement or production authorization.",
-    "evidence": "crates/z-billing-service/src/routes.rs: .route(\"/internal/billing/top-og-candidates\", top_og_candidates::get_report(..)) (a GET MethodRouter) and .route(\"/internal/billing/subscription-payments\", get(subscription_payments::report)).",
+    "evidence": "crates/zpay-service/src/routes.rs: .route(\"/internal/billing/top-og-candidates\", top_og_candidates::get_report(..)) (a GET MethodRouter) and .route(\"/internal/billing/subscription-payments\", get(subscription_payments::report)).",
     "routes": [
       "GET /internal/billing/top-og-candidates",
       "GET /internal/billing/subscription-payments"
@@ -63,7 +63,7 @@
     "category": "Identity",
     "kind": "read",
     "description": "Re-verifies only the local Ed25519 fixture credential for fixture-holder (issuer and audience labelled local-fixture-only) plus, independently, the fixture operator grant. It never contacts real zauth, zid or a zOS session verifier and proves no real identity. Disposable in-memory simulation, not provider settlement or production authorization.",
-    "evidence": "crates/z-billing-service/src/compat/auth.rs defines the User/Internal extractors used by /api/* and /internal/* routes; there is no dedicated identity route, so this workflow lists none.",
+    "evidence": "crates/zpay-service/src/compat/auth.rs defines the User/Internal extractors used by /api/* and /internal/* routes; there is no dedicated identity route, so this workflow lists none.",
     "routes": []
   },
   {
@@ -72,7 +72,7 @@
     "category": "Identity",
     "kind": "protocol",
     "description": "Reference only: the console's first request. The billing service verifies a zero sign in access token and checks the server-side operator grant (OPERATOR_IDENTITY_IDS), answering 200 for an authorized operator, 401 when not signed in, 403 when signed in without the grant and 503 when zero sign in cannot be checked. POST with a bearer token runs the same check and only on 200 stores the token as the console's HttpOnly access_token cookie; DELETE clears it. No browser action is offered; the fixture console answers this path itself.",
-    "evidence": "crates/z-billing-service/src/handlers/operator_session.rs: .route(SESSION_PATH, get(session).post(sign_in).delete(sign_out)) with SESSION_PATH = \"/operator/api/session\"; checks in src/zero_sign_in.rs and src/operator_access.rs; see docs/operator-identity.md.",
+    "evidence": "crates/zpay-service/src/handlers/operator_session.rs: .route(SESSION_PATH, get(session).post(sign_in).delete(sign_out)) with SESSION_PATH = \"/operator/api/session\"; checks in src/zero_sign_in.rs and src/operator_access.rs; see docs/operator-identity.md.",
     "routes": [
       "GET /operator/api/session",
       "POST /operator/api/session",
@@ -85,7 +85,7 @@
     "category": "Identity",
     "kind": "protocol",
     "description": "Reference only: the redirect sign in (authorization code with PKCE S256), off unless ZERO_SIGN_IN_AUTHORIZE_URL, ZERO_SIGN_IN_CLIENT_ID and ZERO_SIGN_IN_REDIRECT_URI are set. GET /operator/api/sign-in reports {\"redirect\": bool}; /start stores state and the PKCE verifier in the __Host-zpay-sign-in cookie and redirects to zauth's /oauth/authorize; /callback checks the state, exchanges the code at POST /v1/oauth/token, verifies the token and the operator grant like the session check, then sets the console's access_token cookie. Every refusal is 303 /operator?sign_in=<reason>. No console action is offered.",
-    "evidence": "crates/z-billing-service/src/handlers/operator_sign_in.rs: routes /operator/api/sign-in, /operator/api/sign-in/start, /operator/api/sign-in/callback; src/sign_in_redirect/; see docs/operator-sign-in.md.",
+    "evidence": "crates/zpay-service/src/handlers/operator_sign_in.rs: routes /operator/api/sign-in, /operator/api/sign-in/start, /operator/api/sign-in/callback; src/sign_in_redirect/; see docs/operator-sign-in.md.",
     "routes": [
       "GET /operator/api/sign-in",
       "GET /operator/api/sign-in/start",
@@ -98,7 +98,7 @@
     "category": "Credits",
     "kind": "write",
     "description": "Posts a fixed 500-cent grant to the fixture holder's ledger and records a ledger entry. Disposable in-memory simulation, not provider settlement or production authorization.",
-    "evidence": "crates/z-billing-service/src/routes.rs: .route(\"/credits/add\", post(credits::admin_add_credits)) under /v1.",
+    "evidence": "crates/zpay-service/src/routes.rs: .route(\"/credits/add\", post(credits::admin_add_credits)) under /v1.",
     "routes": [
       "POST /v1/credits/add"
     ]
@@ -109,7 +109,7 @@
     "category": "Credits",
     "kind": "write",
     "description": "Issues a fixture purchase checkout (no balance change), posts funding once only from an intact fixture-signed payment event (tampered rejected, replay deduped) and stores an auto-refill configuration without charging (invalid configuration rejected). Disposable in-memory simulation, not provider settlement or production authorization.",
-    "evidence": "crates/z-billing-service/src/routes.rs: .route(\"/credits/purchase\", post(credits::purchase_credits)), .route(\"/credits/auto-refill\", post(credits::configure_auto_refill)) under /v1.",
+    "evidence": "crates/zpay-service/src/routes.rs: .route(\"/credits/purchase\", post(credits::purchase_credits)), .route(\"/credits/auto-refill\", post(credits::configure_auto_refill)) under /v1.",
     "routes": [
       "POST /v1/credits/purchase",
       "POST /v1/credits/auto-refill"
@@ -121,7 +121,7 @@
     "category": "Credits",
     "kind": "write",
     "description": "Posts signup, daily and referral rewards at most once per fixed key; replays are deduped and self-referral is denied. Disposable in-memory simulation, not provider settlement or production authorization.",
-    "evidence": "crates/z-billing-service/src/routes.rs: .route(\"/credits/signup-grant\", ..), .route(\"/credits/daily-grant\", ..), .route(\"/credits/referral-grant\", ..) under /v1.",
+    "evidence": "crates/zpay-service/src/routes.rs: .route(\"/credits/signup-grant\", ..), .route(\"/credits/daily-grant\", ..), .route(\"/credits/referral-grant\", ..) under /v1.",
     "routes": [
       "POST /v1/credits/signup-grant",
       "POST /v1/credits/daily-grant",
@@ -134,7 +134,7 @@
     "category": "Usage",
     "kind": "write",
     "description": "Reports fixed usage events: a batch debit succeeds, a replayed event is idempotent, an insufficient debit is denied without changing the balance and a debit of the exact remaining balance succeeds. Disposable in-memory simulation, not provider settlement or production authorization.",
-    "evidence": "crates/z-billing-service/src/routes.rs usage_routes nested at /v1/usage: .route(\"/\", post(usage::report_usage)), .route(\"/batch\", post(usage::report_usage_batch)).",
+    "evidence": "crates/zpay-service/src/routes.rs usage_routes nested at /v1/usage: .route(\"/\", post(usage::report_usage)), .route(\"/batch\", post(usage::report_usage_batch)).",
     "routes": [
       "POST /v1/usage",
       "POST /v1/usage/batch"
@@ -146,7 +146,7 @@
     "category": "Subscriptions",
     "kind": "write",
     "description": "Issuing a fixture checkout does not change the plan; a tampered event is rejected and only an intact fixture-signed event activates Pro (replay deduped). Cancellation requires a renewing plan and keeps access until the period end. Disposable in-memory simulation, not provider settlement or production authorization.",
-    "evidence": "crates/z-billing-service/src/routes.rs: .route(\"/subscriptions/checkout\", ..), .route(\"/subscriptions/portal\", ..), .route(\"/subscriptions/me\", get(subscriptions::status)) under /v1.",
+    "evidence": "crates/zpay-service/src/routes.rs: .route(\"/subscriptions/checkout\", ..), .route(\"/subscriptions/portal\", ..), .route(\"/subscriptions/me\", get(subscriptions::status)) under /v1.",
     "routes": [
       "POST /v1/subscriptions/checkout",
       "POST /v1/subscriptions/portal",
@@ -159,7 +159,7 @@
     "category": "Subscriptions",
     "kind": "write",
     "description": "Runs the zOS-compatible status, zero-pro and cancel contract: a pending subscription does not entitle, a tampered invoice event is rejected and only an intact fixture-signed one does. Cancellation requires a renewing subscription and keeps access until the period end. No zOS pro-status callback is delivered. Disposable in-memory simulation, not provider settlement or production authorization.",
-    "evidence": "crates/z-billing-service/src/compat/subscriptions/http.rs mutations(): .route(\"/status\", get(status)), .route(\"/zero-pro\", post(zero_pro)), .route(\"/cancel\", post(cancel_subscription)); nested at /api/subscriptions in routes.rs.",
+    "evidence": "crates/zpay-service/src/compat/subscriptions/http.rs mutations(): .route(\"/status\", get(status)), .route(\"/zero-pro\", post(zero_pro)), .route(\"/cancel\", post(cancel_subscription)); nested at /api/subscriptions in routes.rs.",
     "routes": [
       "GET /api/subscriptions/status",
       "POST /api/subscriptions/zero-pro",
@@ -172,7 +172,7 @@
     "category": "Compatibility wallet",
     "kind": "write",
     "description": "Reads tiers, issues a checkout session (no balance change), credits a fixture-signed completion once (tampered rejected) and debits the caller's own wallet; a debit against another holder's wallet is denied exactly like an unknown wallet, without revealing whether it exists. Disposable in-memory simulation, not provider settlement or production authorization.",
-    "evidence": "crates/z-billing-service/src/compat/credits.rs routes(): /api/credits/tiers (GET), /api/credits/checkout-session (POST), /api/credits/balance (GET), /api/credits/debit (POST).",
+    "evidence": "crates/zpay-service/src/compat/credits.rs routes(): /api/credits/tiers (GET), /api/credits/checkout-session (POST), /api/credits/balance (GET), /api/credits/debit (POST).",
     "routes": [
       "GET /api/credits/tiers",
       "POST /api/credits/checkout-session",
@@ -186,7 +186,7 @@
     "category": "Payment methods",
     "kind": "write",
     "description": "Attaches, selects and removes synthetic payment-method references; card data is rejected and never stored, and another holder's method is not found. Disposable in-memory simulation, not provider settlement or production authorization.",
-    "evidence": "crates/z-billing-service/src/compat/payment_methods.rs routes(): /api/payment-methods get(list).post(add); /api/payment-methods/:id get(retrieve).delete(remove).",
+    "evidence": "crates/zpay-service/src/compat/payment_methods.rs routes(): /api/payment-methods get(list).post(add); /api/payment-methods/:id get(retrieve).delete(remove).",
     "routes": [
       "GET /api/payment-methods",
       "POST /api/payment-methods",
@@ -200,7 +200,7 @@
     "category": "Wilder autobuys",
     "kind": "write",
     "description": "Creates an autobuy plan and walks pause, resume and cancel; invalid transitions (pause twice, resume while active, any change after cancel) are rejected without changing state. Disposable in-memory simulation, not provider settlement or production authorization.",
-    "evidence": "crates/z-billing-service/src/compat/wilder_autobuys.rs routes_at(): nest(\"/api/wilder-packs/autobuys\") with / get.post, /:id get.patch.delete, /:id/pause, /:id/resume, /:id/cancel (POST) and /:id/runs (GET).",
+    "evidence": "crates/zpay-service/src/compat/wilder_autobuys.rs routes_at(): nest(\"/api/wilder-packs/autobuys\") with / get.post, /:id get.patch.delete, /:id/pause, /:id/resume, /:id/cancel (POST) and /:id/runs (GET).",
     "routes": [
       "GET /api/wilder-packs/autobuys",
       "POST /api/wilder-packs/autobuys",
@@ -219,7 +219,7 @@
     "category": "Wilder autobuys",
     "kind": "write",
     "description": "Runs the scheduler at a fixed fixture clock: only due, active plan occurrences run, each at most once; paused, cancelled and future plans are skipped. No payment or fulfillment call is made. Disposable in-memory simulation, not provider settlement or production authorization.",
-    "evidence": "crates/z-billing-service/src/compat/scheduler/mod.rs routes(): /internal/wilder-packs/run-scheduler (POST), /internal/wilder-packs/scheduler-status (GET).",
+    "evidence": "crates/zpay-service/src/compat/scheduler/mod.rs routes(): /internal/wilder-packs/run-scheduler (POST), /internal/wilder-packs/scheduler-status (GET).",
     "routes": [
       "POST /internal/wilder-packs/run-scheduler",
       "GET /internal/wilder-packs/scheduler-status"
@@ -231,7 +231,7 @@
     "category": "Orders",
     "kind": "write",
     "description": "Records a fixed order once and lists orders; a duplicate order id or an invalid amount is rejected. Disposable in-memory simulation, not provider settlement or production authorization.",
-    "evidence": "crates/z-billing-service/src/compat/orders.rs routes(): /internal/orders get(list).post(record).",
+    "evidence": "crates/zpay-service/src/compat/orders.rs routes(): /internal/orders get(list).post(record).",
     "routes": [
       "GET /internal/orders",
       "POST /internal/orders"
@@ -243,7 +243,7 @@
     "category": "Platform",
     "kind": "protocol",
     "description": "Reference only: public liveness probe of the billing service. No browser action is offered; the fixture console does not call the real service.",
-    "evidence": "crates/z-billing-service/src/routes.rs: .route(\"/health\", get(health::health)).",
+    "evidence": "crates/zpay-service/src/routes.rs: .route(\"/health\", get(health::health)).",
     "routes": [
       "GET /health"
     ]
@@ -254,7 +254,7 @@
     "category": "Platform",
     "kind": "protocol",
     "description": "Reference only: WebSocket upgrade that streams balance updates, authenticated by a JWT query parameter. No browser action is offered from the fixture console.",
-    "evidence": "crates/z-billing-service/src/routes.rs: .route(\"/ws/balance\", get(ws::ws_balance)).",
+    "evidence": "crates/zpay-service/src/routes.rs: .route(\"/ws/balance\", get(ws::ws_balance)).",
     "routes": [
       "GET /ws/balance"
     ]
@@ -265,7 +265,7 @@
     "category": "Provider protocol",
     "kind": "protocol",
     "description": "Reference only: static pages the hosted checkout and the Stripe Customer Portal redirect to. A return is not proof of payment; no browser action is offered.",
-    "evidence": "crates/z-billing-service/src/routes.rs: .route(\"/checkout/success\", get(checkout_pages::success)), .route(\"/checkout/cancelled\", get(checkout_pages::cancelled)), .route(checkout_pages::PORTAL_RETURN_PATH, get(checkout_pages::portal_returned)) for /portal/returned.",
+    "evidence": "crates/zpay-service/src/routes.rs: .route(\"/checkout/success\", get(checkout_pages::success)), .route(\"/checkout/cancelled\", get(checkout_pages::cancelled)), .route(checkout_pages::PORTAL_RETURN_PATH, get(checkout_pages::portal_returned)) for /portal/returned.",
     "routes": [
       "GET /checkout/success",
       "GET /checkout/cancelled",
@@ -278,7 +278,7 @@
     "category": "Provider protocol",
     "kind": "protocol",
     "description": "Reference only: provider-signed webhook ingress (Stripe-Signature, X-Lago-Signature). Only the provider may deliver these; the console never forges or replays them. Webhook receipt is not a billing commit, and a billing commit is not zOS delivery. /webhooks/stripe/test is the optional separate Stripe test account's endpoint: mounted only with STRIPE_TEST_API_KEY and STRIPE_TEST_WEBHOOK_SECRET, it accepts only livemode=false events and records them in the test-mode tables, never in live billing.",
-    "evidence": "crates/z-billing-service/src/routes.rs: .route(\"/webhooks/stripe\", post(webhooks::stripe_webhook)), .route(\"/webhooks/lago\", post(webhooks::lago_webhook)); handlers/webhooks.rs checks stripe-signature and x-lago-signature; Stripe events also dispatch through compat/stripe_events.rs. handlers/stripe_test.rs routes(): conditional .route(WEBHOOK_PATH, post(webhook)) for /webhooks/stripe/test.",
+    "evidence": "crates/zpay-service/src/routes.rs: .route(\"/webhooks/stripe\", post(webhooks::stripe_webhook)), .route(\"/webhooks/lago\", post(webhooks::lago_webhook)); handlers/webhooks.rs checks stripe-signature and x-lago-signature; Stripe events also dispatch through compat/stripe_events.rs. handlers/stripe_test.rs routes(): conditional .route(WEBHOOK_PATH, post(webhook)) for /webhooks/stripe/test.",
     "routes": [
       "POST /webhooks/stripe",
       "POST /webhooks/lago",
@@ -291,7 +291,7 @@
     "category": "Provider protocol",
     "kind": "protocol",
     "description": "Reference only: the scheduler's outbound, idempotency-keyed POST to the Wilder fulfillment webhook after a payment. It has no inbound route and no browser action.",
-    "evidence": "crates/z-billing-service/src/compat/scheduler/provider.rs posts to WILDER_PACKS_FULFILLMENT_WEBHOOK_URL (/api/autobuy-fulfillment) with Idempotency-Key and X-Webhook-Secret.",
+    "evidence": "crates/zpay-service/src/compat/scheduler/provider.rs posts to WILDER_PACKS_FULFILLMENT_WEBHOOK_URL (/api/autobuy-fulfillment) with Idempotency-Key and X-Webhook-Secret.",
     "routes": []
   },
   {
@@ -300,7 +300,7 @@
     "category": "Provider protocol",
     "kind": "protocol",
     "description": "Reference only: outbound notification to zOS when Pro entitlement changes. It has no inbound route and no browser action. A billing commit does not prove this callback was delivered, and webhook receipt proves neither.",
-    "evidence": "crates/z-billing-service/src/compat/stripe_events.rs sync_pro() and handlers/webhooks.rs sync_pro_status_to_zos() post to {zos_api_url}/internal/billing/pro-status-changed with x-internal-token.",
+    "evidence": "crates/zpay-service/src/compat/stripe_events.rs sync_pro() and handlers/webhooks.rs sync_pro_status_to_zos() post to {zos_api_url}/internal/billing/pro-status-changed with x-internal-token.",
     "routes": []
   },
   {
@@ -309,7 +309,7 @@
     "category": "Accounts",
     "kind": "blocked",
     "description": "Blocked: account creation and deletion are not exposed in the fixture console. Identity-bound lifecycle changes need the real holder identity flow.",
-    "evidence": "crates/z-billing-service/src/routes.rs: .route(\"/accounts\", post(accounts::create_account)), .route(\"/accounts/me\", delete(accounts::delete_account)) under /v1.",
+    "evidence": "crates/zpay-service/src/routes.rs: .route(\"/accounts\", post(accounts::create_account)), .route(\"/accounts/me\", delete(accounts::delete_account)) under /v1.",
     "routes": [
       "POST /v1/accounts",
       "DELETE /v1/accounts/me"
@@ -321,7 +321,7 @@
     "category": "Release holds",
     "kind": "blocked",
     "description": "Blocked: the env-gated test-mode billing check page is only mounted when BILLING_CHECK_ENABLED=true with an https origin and a Stripe test account: the separate STRIPE_TEST_API_KEY, or a deployment whose own STRIPE_API_KEY is sk_test_. Callers pass the same operator check as the console (zero sign in plus OPERATOR_IDENTITY_IDS). It always shows Mode: TEST. The fixture console does not proxy it.",
-    "evidence": "crates/z-billing-service/src/handlers/operator.rs routes(): conditional /operator/billing-check (GET) and /operator/billing-check/{readback,checkout,portal} (POST); merged first in routes.rs.",
+    "evidence": "crates/zpay-service/src/handlers/operator.rs routes(): conditional /operator/billing-check (GET) and /operator/billing-check/{readback,checkout,portal} (POST); merged first in routes.rs.",
     "routes": [
       "GET /operator/billing-check",
       "POST /operator/billing-check/readback",
@@ -335,7 +335,7 @@
     "category": "Identity",
     "kind": "protocol",
     "description": "Reference only: in production the console loads its live catalog from GET /operator/api/workflows and runs live workflows through POST /operator/api/actions/:id (live-mode Stripe Checkout and Customer Portal for the operator's own account, plus read-only readbacks). Every call passes the operator check first (401/403/503 as the session route). The fixture server serves its own catalog and simulations on these paths instead.",
-    "evidence": "crates/z-billing-service/src/handlers/operator_console.rs routes(): .route(\"/operator/api/workflows\", get(workflows)), .route(\"/operator/api/actions/:id\", post(action)); live Stripe calls in src/stripe/client/live.rs; see docs/operator-console-live.md.",
+    "evidence": "crates/zpay-service/src/handlers/operator_console.rs routes(): .route(\"/operator/api/workflows\", get(workflows)), .route(\"/operator/api/actions/:id\", post(action)); live Stripe calls in src/stripe/client/live.rs; see docs/operator-console-live.md.",
     "routes": [
       "GET /operator/api/workflows",
       "POST /operator/api/actions/:id"
@@ -347,7 +347,7 @@
     "category": "Catalog",
     "kind": "protocol",
     "description": "Reference only: public, read-only views of the billing catalog: product types, projects and the products under each project (ZERO Pro under ZERO, Wilder Packs under Wilder World). No sign in; answers are plain JSON. The fixture console does not proxy them.",
-    "evidence": "crates/z-billing-service/src/handlers/catalog.rs routes(): GET /v1/catalog/product-types, /v1/catalog/projects, /v1/catalog/projects/:slug, /v1/catalog/products, /v1/catalog/products/:slug; store in crates/z-billing-store/src/catalog.rs; see docs/billing-catalog.md.",
+    "evidence": "crates/zpay-service/src/handlers/catalog.rs routes(): GET /v1/catalog/product-types, /v1/catalog/projects, /v1/catalog/projects/:slug, /v1/catalog/products, /v1/catalog/products/:slug; store in crates/zpay-store/src/catalog.rs; see docs/billing-catalog.md.",
     "routes": [
       "GET /v1/catalog/product-types",
       "GET /v1/catalog/projects",
@@ -362,7 +362,7 @@
     "category": "Catalog",
     "kind": "protocol",
     "description": "Reference only: operator-only edits to the billing catalog: create product types, create and update projects and products, set and remove the links that tie existing billing records (Stripe prices, plans, transaction types, orders) to products, and count the records each product's links reach. Every call passes the operator check first (401/403/503 as the session route) and answers no-store. The fixture console does not proxy them.",
-    "evidence": "crates/z-billing-service/src/handlers/catalog.rs routes(): /operator/api/catalog/* guarded by the Operator extractor (operator_access.rs); see docs/billing-catalog.md.",
+    "evidence": "crates/zpay-service/src/handlers/catalog.rs routes(): /operator/api/catalog/* guarded by the Operator extractor (operator_access.rs); see docs/billing-catalog.md.",
     "routes": [
       "POST /operator/api/catalog/product-types",
       "POST /operator/api/catalog/projects",

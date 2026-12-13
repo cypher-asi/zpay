@@ -54,7 +54,7 @@ class Stub:
         self.jobs = {}          # run id -> [(name, conclusion)]
         self.finished = {}      # run id -> completed_at
         self.compare = {}       # (base, head) -> (status, ahead_by, behind_by)
-        self.health = (200, {'status': 'ok', 'service': 'z-billing', 'version': '0.1.0', 'commit': A})
+        self.health = (200, {'status': 'ok', 'service': 'zpay', 'version': '0.1.0', 'commit': A})
         self.api_failure = None
 
     def add_run(self, run_id, head, jobs=None, finished='2026-12-09T11:00:00Z', status='completed', event='push'):
@@ -233,7 +233,7 @@ def main():
              present=('a commit GitHub does not know',))
 
         STUB.add_run(3, A, GREEN)
-        STUB.health = (200, {'status': 'ok', 'service': 'z-billing', 'version': '0.1.0'})
+        STUB.health = (200, {'status': 'ok', 'service': 'zpay', 'version': '0.1.0'})
         case('production without a commit fails', port, tmp, 1,
              present=('does not report the commit it serves', 'Result: check failed.'))
 

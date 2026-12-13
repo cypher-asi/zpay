@@ -1,10 +1,10 @@
-# Z-Billing v0.1.0 - Authentication
+# zpay v0.1.0 - Authentication
 
-This document specifies the authentication mechanisms for z-billing.
+This document specifies the authentication mechanisms for zpay.
 
 ## Overview
 
-Z-Billing supports two authentication methods:
+zpay supports two authentication methods:
 
 | Method            | Use Case                           | Header                  |
 |-------------------|------------------------------------|-------------------------|
@@ -23,7 +23,7 @@ The user-facing flow is **zero sign in** through [zauth](https://github.com/cyph
 └─────────────────────────────────────────────────────────────────────────────┘
 
   ┌──────────┐       ┌──────────┐       ┌──────────┐       ┌──────────────┐
-  │  Client  │       │   ZID    │       │ z-billing│       │  PostgreSQL  │
+  │  Client  │       │   ZID    │       │ zpay     │       │  PostgreSQL  │
   │  (App)   │       │          │       │          │       │              │
   └────┬─────┘       └────┬─────┘       └────┬─────┘       └──────┬───────┘
        │                  │                  │                    │
@@ -54,7 +54,7 @@ The user-facing flow is **zero sign in** through [zauth](https://github.com/cyph
 ```json
 {
   "sub": "550e8400-e29b-41d4-a716-446655440000",
-  "aud": "z-billing",
+  "aud": "zpay",
   "iss": "https://zid.zero.tech",
   "exp": 1735689600,
   "iat": 1735603200
@@ -64,7 +64,7 @@ The user-facing flow is **zero sign in** through [zauth](https://github.com/cyph
 | Claim | Description                          | Validation                    |
 |-------|--------------------------------------|-------------------------------|
 | `sub` | Subject (User ID as UUID)            | Parsed as `UserId`            |
-| `aud` | Audience                             | Must be `"z-billing"`         |
+| `aud` | Audience                             | Must be `"zpay"`         |
 | `iss` | Issuer                               | Must be `"https://zid.zero.tech"` |
 | `exp` | Expiration time (Unix timestamp)     | Must be in the future         |
 | `iat` | Issued at time (Unix timestamp)      | Must be in the past           |
@@ -74,7 +74,7 @@ The user-facing flow is **zero sign in** through [zauth](https://github.com/cyph
 | Environment Variable | Default                    | Description                |
 |----------------------|----------------------------|----------------------------|
 | `AUTH_BASE_URL`      | `https://zid.zero.tech`    | ZID JWKS endpoint base URL |
-| `AUTH_AUDIENCE`      | `z-billing`                | Expected JWT audience      |
+| `AUTH_AUDIENCE`      | `zpay`                | Expected JWT audience      |
 
 ### AuthUser Extractor
 
@@ -120,7 +120,7 @@ Authorization: Bearer test-token:550e8400-e29b-41d4-a716-446655440000
 
 There is no shared service secret: the `X-API-Key` header and the
 `ZPAY_API_KEY` / `SERVICE_API_KEY` settings were removed and grant nothing.
-A service calls zpay with a zauth access token for the `z-billing` audience,
+A service calls zpay with a zauth access token for the `zpay` audience,
 issued to its own zauth identity. The full contract, including what zauth
 still has to add, is in
 [configuration.md](../../configuration.md#aura-gateway-calling-zpay).
@@ -129,13 +129,13 @@ still has to add, is in
 
 ```
   ┌──────────────┐        ┌──────────────┐        ┌──────────────┐
-  │ aura-gateway │        │    zauth     │        │  z-billing   │
+  │ aura-gateway │        │    zauth     │        │  zpay        │
   └──────┬───────┘        └──────┬───────┘        └──────┬───────┘
          │ 1. sign in with its   │                       │
          │    own key            │                       │
          │──────────────────────▶│                       │
          │ 2. access token       │                       │
-         │    (aud z-billing)    │                       │
+         │    (aud zpay)         │                       │
          │◀──────────────────────│                       │
          │ 3. POST /v1/usage                             │
          │    Authorization: Bearer <token>              │
@@ -151,9 +151,9 @@ still has to add, is in
 ### Checks
 
 The token is verified like an operator console token (EdDSA via zauth's
-JWKS, issuer, audience `z-billing`, at most 900 seconds, introspection).
+JWKS, issuer, audience `zpay`, at most 900 seconds, introspection).
 Its `sub` must then be listed in the `service_callers` setting
-(`AURA_GATEWAY` in `crates/z-billing-service/src/settings.rs`). No token or
+(`AURA_GATEWAY` in `crates/zpay-service/src/settings.rs`). No token or
 an invalid one answers 401, a valid token from another identity 403, and an
 unreachable zauth 503.
 

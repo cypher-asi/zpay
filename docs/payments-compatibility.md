@@ -4,7 +4,7 @@ Reference: `zero-payments-server` at `f3a8008bb075626a5e2bf8c4b5126304a82c8851`.
 
 ## Offline checks
 
-Use `cargo test --locked --offline -p z-billing-service --lib` for deterministic component tests and `cargo test --locked --offline -p z-billing-service --test payments_compat` for router tests. These commands do not call a live payment processor. PostgreSQL tests marked ignored must be explicitly run with a disposable local `DATABASE_URL`; never point them at production.
+Use `cargo test --locked --offline -p zpay-service --lib` for deterministic component tests and `cargo test --locked --offline -p zpay-service --test payments_compat` for router tests. These commands do not call a live payment processor. PostgreSQL tests marked ignored must be explicitly run with a disposable local `DATABASE_URL`; never point them at production.
 
 - **Stripe signatures:** HMAC covers the unmodified body; any matching valid v1 signature is accepted during rotation. A missing signature returns HTTP 400 with `{"error":"Missing signature"}`. Invalid signatures return a generic `Webhook Error:` message rather than reflecting the header or body. Tests cover malformed headers, tampering, missing secrets and both boundaries of a five-minute timestamp window. This window limits stale requests; it does not provide durable event deduplication.
 - **Autobuy schedule:** The clock uses today's UTC reset plus delay only if strictly in the future. Otherwise it advances by one daily, weekly, or monthly interval. The tests distinguish JavaScript month overflow from clamping, including leap years. These are clock tests, not evidence that the runner charged, fulfilled or refunded a purchase.

@@ -45,7 +45,7 @@ declare -A TITLE=(
   [workspace_build]="Build workspace (cargo build --workspace --all-targets --locked)"
   [workspace_test]="Test workspace (cargo test --workspace --locked)"
   [operator_console]="Build and test operator console fixtures"
-  [bridge_build]="Build billing bridge (cargo build --locked -p z-billing-vercel --bin billing)"
+  [bridge_build]="Build billing bridge (cargo build --locked -p zpay-vercel --bin billing)"
   [bridge_smoke]="Bridge smoke test (scripts/test-vercel-bridge.py)"
   [postgres_tests]="PostgreSQL tests (scripts/test-postgres.py)"
 )
@@ -66,7 +66,7 @@ operator_console() {
 # The workspace build unifies features across members. Rebuild the bridge on
 # its own so target/debug/billing is the per-package binary the smoke test
 # documents.
-bridge_build() { cargo build --locked -p z-billing-vercel --bin billing; }
+bridge_build() { cargo build --locked -p zpay-vercel --bin billing; }
 
 # Throwaway cluster on a private Unix socket, synthetic credentials; the
 # smoke script clears its own environment and needs a non-root user.

@@ -1,4 +1,4 @@
-# Z-Billing v0.1.0 - Account Domain
+# zpay v0.1.0 - Account Domain
 
 This document specifies the account structure, subscriptions, and plans.
 
@@ -356,7 +356,7 @@ the grant and the stamps commit in one transaction, and notifications are
 published after the commit. Each billing period still receives its monthly
 allowance exactly once.
 
-`crates/z-billing-service/tests/account_write_races.rs` covers each path on
+`crates/zpay-service/tests/account_write_races.rs` covers each path on
 PostgreSQL: a real grant or usage charge holds the row lock uncommitted while
 the path runs until it blocks; after the competitor commits, the stored balance
 and lifetime totals must equal the seed plus the ledger. The tests are

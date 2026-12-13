@@ -7,7 +7,7 @@
   "items": [
     {
       "id": "render-test",
-      "content": "Superseded: do not deploy z-billing to Render.",
+      "content": "Superseded: do not deploy zpay to Render.",
       "state": "cancelled",
       "assignee": "ENG56"
     },
@@ -295,7 +295,7 @@
     },
     {
       "id": "prod-db-migrations",
-      "content": "Establish whether the production database has every migration main expects; it could not be read by the inspection (DATABASE_URL is write-only in Vercel), so ENG114 reports what the first deploy shows and what the user would have to supply if it stays unknown (needs you: Run `sqlx migrate run --source crates/z-billing-store/migrations` with DATABASE_URL set to the production database (it applies only what is missing), or confirm the database is already migrated. Nobody else can: the URL is a Sensitive variable Vercel never returns.)",
+      "content": "Establish whether the production database has every migration main expects; it could not be read by the inspection (DATABASE_URL is write-only in Vercel), so ENG114 reports what the first deploy shows and what the user would have to supply if it stays unknown (needs you: Run `sqlx migrate run --source crates/zpay-store/migrations` with DATABASE_URL set to the production database (it applies only what is missing), or confirm the database is already migrated. Nobody else can: the URL is a Sensitive variable Vercel never returns.)",
       "state": "closed"
     },
     {
@@ -381,7 +381,7 @@
     },
     {
       "id": "service-api-key",
-      "content": "Set SERVICE_API_KEY on the Vercel project (Production) so the usage and grant endpoints stop answering 401, then release again (needs you: Copy the value of `Z_BILLING_API_KEY` from aura-router's Render service (Environment), not `INTERNAL_SERVICE_TOKEN`, and set it in Vercel → Project → Settings → Environment Variables (Production). Name it `SERVICE_API_KEY` now, or `ZPAY_API_KEY` once the rename has landed (both names will be read). The next merge to main, or a manual re-release, picks it up.)",
+      "content": "Set SERVICE_API_KEY on the Vercel project (Production) so the usage and grant endpoints stop answering 401, then release again (needs you: Copy the value of zpay API key variable from aura-router's Render service (Environment), not `INTERNAL_SERVICE_TOKEN`, and set it in Vercel → Project → Settings → Environment Variables (Production). Name it `SERVICE_API_KEY` now, or `ZPAY_API_KEY` once the rename has landed (both names will be read). The next merge to main, or a manual re-release, picks it up.)",
       "state": "closed"
     },
     {

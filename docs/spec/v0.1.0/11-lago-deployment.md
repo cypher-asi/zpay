@@ -1,10 +1,10 @@
-# Z-Billing v0.1.0 - Lago Deployment
+# zpay v0.1.0 - Lago Deployment
 
-This document specifies the `z-billing-lago` crate for managing Lago deployment.
+This document specifies the `zpay-lago` crate for managing Lago deployment.
 
 ## Overview
 
-The `z-billing-lago` crate provides Docker Compose management for Lago:
+The `zpay-lago` crate provides Docker Compose management for Lago:
 
 - Start, stop, restart Lago services
 - Check service status
@@ -14,7 +14,7 @@ The `z-billing-lago` crate provides Docker Compose management for Lago:
 ## Crate Structure
 
 ```
-z-billing-lago/
+zpay-lago/
 ├── Cargo.toml
 └── src/
     ├── lib.rs       # Public exports
@@ -277,7 +277,7 @@ pub enum DeployError {
 ## Usage Example
 
 ```rust
-use z_billing_lago::{LagoDeployment, LagoConfig};
+use zpay_lago::{LagoDeployment, LagoConfig};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {

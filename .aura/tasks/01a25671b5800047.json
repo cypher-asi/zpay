@@ -5,7 +5,7 @@
   "agent_id": "8070cc1120907cbdebf9874423cd1c6ba217134ec3f36dbc4ccf625f35ccaed9",
   "agent_name": "explorer #181",
   "items": [],
-  "summary": "**No: aura-router's `INTERNAL_SERVICE_TOKEN` is not the value for zpay's `SERVICE_API_KEY`.** The key aura-router sends to zpay is its `Z_BILLING_API_KEY`, so that is the value to copy.",
+  "summary": "**No: aura-router's `INTERNAL_SERVICE_TOKEN` is not the value for zpay's `SERVICE_API_KEY`.** The key aura-router sends to zpay is its zpay API key variable, so that is the value to copy.",
   "updated_ms": 1796746780624,
   "created_ms": 1796746622336
 }

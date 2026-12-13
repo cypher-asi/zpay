@@ -138,7 +138,7 @@ What the zero sign in side has to provide:
 
 1. A reachable zauth deployment: `AUTH_BASE_URL` is `https://zauth.zero.tech`;
    `AUTH_ISSUER` must match its `JWT_ISSUER`.
-2. Tokens whose `aud` contains `AUTH_AUDIENCE` (`z-billing` by default), not
+2. Tokens whose `aud` contains `AUTH_AUDIENCE` (`zpay` by default), not
    `zero-vault`.
 3. A way for an operator to get such a token: today, from zauth's login
    response (pasted into the form). For a seamless flow, zauth adds the
@@ -153,7 +153,7 @@ What the zero sign in side has to provide:
 `STRIPE_API_KEY` and `STRIPE_WEBHOOK_SECRET` are secret environment
 variables, and `OPERATOR_IDENTITY_IDS` is a (non-secret) environment
 variable ([operator-identity.md](operator-identity.md)). Everything else here
-is a constant in `crates/z-billing-service/src/settings.rs`;
+is a constant in `crates/zpay-service/src/settings.rs`;
 [configuration.md](configuration.md) has the production values.
 
 | Setting | Needed for | If missing |
@@ -197,17 +197,17 @@ No test calls Stripe or zauth: both are wiremock stand-ins, and the Stripe
 client's base URL can only be changed by test code
 (`StripeClient::with_base_url_for_tests`).
 
-- `cargo test -p z-billing-service --test operator_console`: 401/403/503 on
+- `cargo test -p zpay-service --test operator_console`: 401/403/503 on
   every console route; header claims and a second cookie grant nothing; the
   catalog shape; strict bodies; reads only of the operator's own account;
   test keys, the test account alone, and missing webhook secret or
   `FRONTEND_URL` all refuse live writes with no request reaching Stripe; live
   Checkout and Portal against a Stripe stand-in, including refusing test-mode
   sessions, customers and prices; the cookie exchange; and CORS.
-- `cargo test -p z-billing-service --lib stripe::client::live`: fixed offers,
+- `cargo test -p zpay-service --lib stripe::client::live`: fixed offers,
   idempotency scope, live-only sessions, customers and portals, and test keys
   refused before any request.
-- `cargo test -p z-billing-service --lib config`: `FRONTEND_URL` and
+- `cargo test -p zpay-service --lib config`: `FRONTEND_URL` and
   `CORS_ORIGINS` parsing.
 - `tests/operator_check.rs`, `tests/stripe_test_mode.rs`: the test-mode page
   uses the same operator check.

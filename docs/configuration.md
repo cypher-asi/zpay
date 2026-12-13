@@ -1,7 +1,7 @@
 # Configuration: settings in code, secrets in the environment
 
 zpay keeps its non-secret settings as constants in
-[`crates/z-billing-service/src/settings.rs`](../crates/z-billing-service/src/settings.rs).
+[`crates/zpay-service/src/settings.rs`](../crates/zpay-service/src/settings.rs).
 Only secrets are environment variables, plus one exception the user chose:
 the operator list `OPERATOR_IDENTITY_IDS`
 ([below](#operator-identities-operator_identity_ids)). Changing a setting is a code change:
@@ -13,7 +13,7 @@ service does at startup) and deployed with the next green commit on `main`.
 | Where | Settings | How |
 |---|---|---|
 | Production (zpay.zero.tech, every Vercel deployment) | `settings::PRODUCTION` | The default. Nothing to set. |
-| A developer machine | `settings::LOCAL` | `cargo run -p z-billing-service --features local-dev` |
+| A developer machine | `settings::LOCAL` | `cargo run -p zpay-service --features local-dev` |
 | Tests | Whatever the test needs | Build `ServiceConfig { .. }` directly, usually with `..Default::default()` |
 
 The choice is made at compile time with the `local-dev` Cargo feature, so no
@@ -32,7 +32,7 @@ operator console's readiness check still use them.
 |---|---|---|---|
 | `AUTH_BASE_URL` | `auth_base_url` | `https://zauth.zero.tech` | zauth serves its API on the sign-in origin (`vercel.json` routes everything to `zid-server`); `GET https://zauth.zero.tech/.well-known/jwks.json` answers with zauth's Ed25519 key. |
 | `AUTH_ISSUER` | `auth_issuer` | `None` (= `AUTH_BASE_URL`) | zauth's production `JWT_ISSUER` is not in any repo; see "Still unknown". |
-| `AUTH_AUDIENCE` | `auth_audience` | `z-billing` | zpay's token audience (docs/operator-identity.md). |
+| `AUTH_AUDIENCE` | `auth_audience` | `zpay` | zpay's token audience (docs/operator-identity.md). |
 | Service callers (replaces the `ZPAY_API_KEY` secret) | `service_callers` | `[AURA_GATEWAY]`, with `AURA_GATEWAY.identity_id` = `c6f4fde9-84f5-43c0-8080-d3ea50806d9c` (`AURA_GATEWAY_IDENTITY`) | aura-gateway is the only service that calls zpay; that is its zauth service identity, posted by the user (see [aura-gateway: calling zpay](#aura-gateway-calling-zpay)). |
 | `ZERO_SIGN_IN_*` | `zero_sign_in_redirect` | Off | zauth does not serve `/oauth/authorize` yet. The agreed values are ready in `ZAUTH_REDIRECT_SIGN_IN` (`https://zauth.zero.tech/oauth/authorize`, `zpay-operator`, `https://zpay.zero.tech/operator/api/sign-in/callback`); switch it on when zauth ships the flow. |
 | `FRONTEND_URL` | `frontend_url` | `https://zpay.zero.tech` | zpay's public URL; zpay serves the Checkout return pages `/checkout/success` and `/checkout/cancelled` and the Customer Portal return page `/portal/returned` itself. |
@@ -40,7 +40,7 @@ operator console's readiness check still use them.
 | Plan products and prices (formerly `STRIPE_PRICE_PRO`, `STRIPE_PRICE_PRO_LEGACY`, `STRIPE_PRICE_CRUSADER`, `STRIPE_PRICE_SAGE`, `STRIPE_TEST_PRICE_PRO`) | `stripe_plans` (`STRIPE_PLANS`) | Plan keys and names only, no Stripe ids | Looked up in Stripe; see [Stripe plans](#stripe-plans). |
 | `BILLING_CHECK_ENABLED` + `BILLING_CHECK_ORIGIN` | `billing_check_origin` | `None`: page not mounted | Production returned 404 for `/operator/billing-check` before this change. Set an `https` origin to mount it. |
 | `ZOS_API_URL` | `zos_api_url` | `https://zosapi.zero.tech` | The zOS API used across the org (zos hard-codes it). Calls are made only when the secret `ZOS_API_INTERNAL_TOKEN` is set. |
-| Database schema (new; never an environment variable) | `database_schema` (`DATABASE_SCHEMA`) | `zpay` | The schema in `neondb` that holds zpay's tables, created by PR #82's release; every connection sets `search_path` to it (see [Decisions](#decisions)). `LOCAL` uses it too: load the test schema into schema `zpay` of a local database (`CREATE SCHEMA zpay`, then `psql -1 -c 'SET search_path TO zpay' -f crates/z-billing-store/tests/fixtures/schema.sql`). |
+| Database schema (new; never an environment variable) | `database_schema` (`DATABASE_SCHEMA`) | `zpay` | The schema in `neondb` that holds zpay's tables, created by PR #82's release; every connection sets `search_path` to it (see [Decisions](#decisions)). `LOCAL` uses it too: load the test schema into schema `zpay` of a local database (`CREATE SCHEMA zpay`, then `psql -1 -c 'SET search_path TO zpay' -f crates/zpay-store/tests/fixtures/schema.sql`). |
 | `LISTEN_ADDR` | `listen_addr` | `0.0.0.0:8080` | The previous default; the Vercel function binds Vercel's port instead. |
 | `MAX_BODY_BYTES` | `max_body_bytes` | 1 MiB | The previous default. |
 | `REQUEST_TIMEOUT_SECONDS` | `request_timeout_seconds` | 30 | The previous default. |
@@ -57,7 +57,7 @@ No production setting is a placeholder today. If one is set back to `None`:
   anything else.
 
 To fill one in, edit `PRODUCTION` in `settings.rs`, run
-`cargo test -p z-billing-service --lib settings` and ship it.
+`cargo test -p zpay-service --lib settings` and ship it.
 
 ## Stripe plans
 
@@ -200,7 +200,7 @@ token**, never a shared secret. This section is the contract for its side.
 |---|---|
 | Header | `Authorization: Bearer <zauth access token>`, exactly one. No `X-API-Key`, no `X-Service-Name` (both are ignored), no cookie. |
 | Issuer | `https://zauth.zero.tech` (zpay's `AUTH_BASE_URL` / `AUTH_ISSUER`) |
-| Audience | `z-billing`: the token's `aud` must contain it and must not contain `zero-vault` |
+| Audience | `zpay`: the token's `aud` must contain it and must not contain `zero-vault` |
 | Subject | aura-gateway's own zauth identity UUID, `c6f4fde9-84f5-43c0-8080-d3ea50806d9c`, the value in `AURA_GATEWAY.identity_id` |
 | Lifetime | At most 900 seconds (`exp - iat`), on an active zauth session |
 
@@ -260,8 +260,8 @@ is its `docs/integration/service-clients.md`.
 
 1. aura-gateway's zauth identity is a **service client**: an entry in zauth's
    `SERVICE_CLIENTS` setting,
-   `[{"client_id":"aura-gateway","identity_id":"<uuid>","audience":"z-billing"}]`.
-   A registered identity only ever gets `z-billing` tokens. zauth refuses it
+   `[{"client_id":"aura-gateway","identity_id":"<uuid>","audience":"zpay"}]`.
+   A registered identity only ever gets `zpay` tokens. zauth refuses it
    any person sign-in (email, OAuth, wallet, or machine sign-in without the
    audience) with 403.
 2. It signs in with its zid machine key (ML-DSA-87, zid 0.9, epoch 0; not
@@ -270,17 +270,17 @@ is its `docs/integration/service-clients.md`.
    - It signs the challenge's canonical form under the signing context
      `(Machine, "zauth-machine-challenge")`.
    - It sends `POST /v1/auth/login/machine` with
-     `{"challenge_id", "machine_id", "signature", "audience": "z-billing"}`
+     `{"challenge_id", "machine_id", "signature", "audience": "zpay"}`
      (hex signature).
    - The answer is `{access_token, refresh_token, session_id, machine_id, expires_at}`.
 3. The access token has:
-   - `aud: ["z-billing"]` only, `capabilities: []`
+   - `aud: ["zpay"]` only, `capabilities: []`
    - `sub` = the service identity
    - zauth's full claim set, with `iat` = `nbf`
    - a lifetime of `min(ACCESS_TOKEN_EXPIRY_SECONDS, 900)`
    - zauth's normal issuer and signing keys
 4. `POST /v1/auth/refresh` `{refresh_token, session_id, machine_id}` renews it.
-   The new token keeps `z-billing`, and the refresh token rotates, with
+   The new token keeps `zpay`, and the refresh token rotates, with
    reuse detection. On any refresh error aura-gateway signs in again.
 5. `POST /v1/auth/introspect` accepts these tokens and answers
    `{"active": true, "identity_id": "<sub>"}` while the session is live and
@@ -300,7 +300,7 @@ is its `docs/integration/service-clients.md`.
 
 ```sh
 cargo run -p zid-client -- --server https://zauth.zero.tech \
-  create-service-identity --name aura-gateway --audience z-billing \
+  create-service-identity --name aura-gateway --audience zpay \
   --out aura-gateway.credential
 ```
 
@@ -314,7 +314,7 @@ The command does three things:
   digits, which are exactly aura-gateway's settings.
 
 To check a deployment, with those settings in the environment, run
-`cargo run -p zid-client -- --server https://zauth.zero.tech service-token --audience z-billing`.
+`cargo run -p zid-client -- --server https://zauth.zero.tech service-token --audience zpay`.
 It prints a token.
 
 ### Turning it on
@@ -325,16 +325,16 @@ It prints a token.
    zpay's `AUTH_ISSUER` (zauth defaults to `https://zid.zero.tech`, zpay to
    `AUTH_BASE_URL`).
 2. Put that identity UUID in `AURA_GATEWAY.identity_id` in
-   `crates/z-billing-service/src/settings.rs`, run
-   `cargo test -p z-billing-service --lib settings` and ship. **Done:**
+   `crates/zpay-service/src/settings.rs`, run
+   `cargo test -p zpay-service --lib settings` and ship. **Done:**
    `c6f4fde9-84f5-43c0-8080-d3ea50806d9c`.
-3. aura-gateway replaces `Z_BILLING_API_KEY` and its `x-api-key` header with
+3. aura-gateway replaces its old shared API key and its `x-api-key` header with
    the bearer token above, and deploys. The change is built: branch
    `aura/aura-gateway-zauth-handoff-eng201` of this repo holds it on top of
    aura-gateway's `main`, with a `PR.md` commit on top that stays out of
    aura-gateway (and the branch never goes to zpay `main`). Its settings are
    `ZAUTH_URL`, `ZAUTH_IDENTITY_ID`, `ZAUTH_MACHINE_ID` and the secret
-   `ZAUTH_MACHINE_KEY`; it asks for `audience: "z-billing"` in the login
+   `ZAUTH_MACHINE_KEY`; it asks for `audience: "zpay"` in the login
    request and refuses a token whose `aud` lacks it. It fails closed: while
    billing is unavailable (403, 503, a second 401, zauth down) the pre-check
    answers `503 BILLING_UNAVAILABLE`, as it did for outages before.
@@ -369,7 +369,7 @@ every zpay connection works in that schema. At startup the service and the
 Vercel function check that the session's `search_path` is `zpay`, that the
 schema exists and the role in `DATABASE_URL` may use it, and that every table
 zpay uses is there and can be selected from and inserted into
-(`z_billing_store::database::check_schema`). The outcome is logged (an
+(`zpay_store::database::check_schema`). The outcome is logged (an
 `ERROR` line beginning "zpay cannot use its tables" names what is wrong and
 the `GRANT` to run when a privilege is missing) and reported as `database`
 in `GET /health`: `"ok"`, or the problem, as checked when that instance
@@ -414,13 +414,13 @@ billing data answers an error ("relation ... does not exist"), typically 500:
   by the user). zpay's tables in production are the ones PR #82's release
   created in schema `zpay` of `neondb` (the Postgres database in the Vercel
   Neon store `zpay_production_db`, which `DATABASE_URL` names), from the
-  migrations 0001-0018 that `crates/z-billing-store/tests/fixtures/schema.sql`
+  migrations 0001-0018 that `crates/zpay-store/tests/fixtures/schema.sql`
   holds, with their records in `zpay._sqlx_migrations`. The same database
   holds other software's tables (zauth's zid in `public`, Neon Auth in
   `neon_auth`); zpay touches only its own schema. The schema is the
   `database_schema` setting (`settings.rs`), not a secret. Every connection
   of the service and the Vercel function sets `search_path` to it in the
-  startup packet (`z_billing_store::database::connect_options`). Neon's
+  startup packet (`zpay_store::database::connect_options`). Neon's
   pooler refuses that startup option, so a Neon `-pooler` host in
   `DATABASE_URL` is replaced by its direct host, which takes the same
   credentials; the function keeps at most four connections per instance.
@@ -440,7 +440,7 @@ billing data answers an error ("relation ... does not exist"), typically 500:
   nothing.
 - **Tests create their own tables, in test-only setup** (decided by COO9).
   Tests and the bridge smoke test create the tables they need themselves,
-  from `crates/z-billing-store/tests/fixtures/schema.sql`, in their own
+  from `crates/zpay-store/tests/fixtures/schema.sql`, in their own
   disposable databases: `#[sqlx::test(migrations = false, fixtures(...))]`,
   `sqlx::raw_sql(include_str!(...))` in test helpers (both in `public`, with
   pools the tests open themselves), and `psql -f` into schema `zpay` in
@@ -474,9 +474,14 @@ billing data answers an error ("relation ... does not exist"), typically 500:
   service identities are code in `settings.rs`, reviewed like any change;
   nothing in the environment or the request can add one.
 - **Same audience as the operator console, separate allowlists.** Service
-  tokens use zpay's audience `z-billing`. An operator identity is not a
+  tokens use zpay's audience `zpay`. An operator identity is not a
   service caller and a service identity is not an operator unless it is
   listed in both, which nobody should do.
+- **zpay's token audience is `zpay`** (decided by the user). It replaced
+  the audience of zpay's former name, along with every other use of that
+  name in this repository, before any service caller held a token. zauth
+  must issue `zpay` tokens to aura-gateway and to the `zpay-operator`
+  client.
 - **Service-caller introspection is cached for up to 60 seconds.** zauth
   limits each client IP to 100 requests a minute on all routes, introspection
   included, and aura-gateway fails closed on zpay's 503, so introspecting
