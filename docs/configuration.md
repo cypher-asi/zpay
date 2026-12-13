@@ -357,6 +357,40 @@ or change what customers are charged or granted:
 
 `SANDBOX_BROWSER_FIXTURE_PATH` is a hook for the local browser suite only.
 
+## What fails without zpay tables
+
+zpay runs no migrations, and production's database has no zpay tables (see
+[Decisions](#decisions)). Routes that never touch the database keep working:
+`/health`, the checkout and portal return pages, the operator console shell,
+sign-in (`/operator/api/sign-in*`), the signed-out answer of
+`/operator/api/session`, and every request turned away before its handler
+(missing or invalid tokens, bad signatures). Everything that reads or writes
+billing data answers an error ("relation ... does not exist"), typically 500:
+
+- **Stripe and Lago webhooks:** `POST /webhooks/stripe`,
+  `/webhooks/stripe/test` and `/webhooks/lago` fail once the signature is
+  checked, because recording the event (`processed_webhooks`) fails. Stripe
+  retries and eventually disables the endpoint; no payment is credited.
+- **Checkout and portal:** `POST /v1/subscriptions/checkout`,
+  `/v1/subscriptions/portal`, `/v1/credits/purchase`,
+  `/api/credits/checkout-session` and the console's checkout and portal
+  actions read or save the account and Stripe customer first.
+- **Accounts, balances and credits:** `/v1/accounts*`, `/v1/credits/*`
+  (balance, transactions, auto-refill, admin add, signup, daily and
+  referral grants), `/v1/payments`, `/v1/subscriptions/me`,
+  `/ws/balance`, `/api/credits/balance` and `/api/credits/debit`.
+- **Usage:** `POST /v1/usage`, `/v1/usage/batch`, `/v1/usage/quote`,
+  `/v1/usage/check`.
+- **Operator console reads and actions:** `/operator/api/workflows` and
+  `/operator/api/actions/:id` (the operator's account, balance and
+  subscription), the catalog (`/v1/catalog/*` and
+  `/operator/api/catalog/*`) and `/operator/billing-check/*`.
+- **zOS compatibility routes:** `/api/subscriptions/*`,
+  `/api/payment-methods*` (customer lookup), `/api/wilder-packs/autobuys*`,
+  `/internal/orders`, `/internal/wilder-packs/run-scheduler` and
+  `scheduler-status`, `/internal/billing/top-og-candidates` and
+  `/internal/billing/subscription-payments`.
+
 ## Decisions
 
 - **zpay has no database migrations, for now.** The user chose to remove
@@ -365,9 +399,20 @@ or change what customers are charged or granted:
   database-name, pooler and checksum guard, and the long-running service's
   migration at startup. zpay connects to `DATABASE_URL` as it is given and
   expects its tables to be there already; nothing in zpay creates them.
-  Tests load the tables the store code expects from
-  `crates/z-billing-store/tests/fixtures/schema.sql`, which runs only
-  against disposable test databases. This replaces two earlier decisions
+  Production therefore has no zpay tables: in `public` of `neondb`, where
+  zpay now looks, none exist, so every route that reads or writes billing
+  data fails there (see [What fails without zpay
+  tables](#what-fails-without-zpay-tables)).
+- **Tests create their own tables, in test-only setup** (decided by COO9).
+  Tests and the bridge smoke test create the tables they need themselves,
+  from `crates/z-billing-store/tests/fixtures/schema.sql`, in their own
+  disposable databases: `#[sqlx::test(migrations = false, fixtures(...))]`,
+  `sqlx::raw_sql(include_str!(...))` in test helpers, and `psql -f` in
+  `scripts/test-vercel-bridge.py` against its private throwaway cluster.
+  That setup stays out of the service, the Vercel function, the release
+  and anything that touches production: no non-test code includes the
+  file, the deploy job never runs it, and it must not be used to create
+  tables in production. This replaces two earlier decisions
   made the same day: the advice in PR #81 to swap the GitHub secret for a
   direct URL naming a database `zpay_production_db` (no such Postgres
   database exists; the Vercel Neon store has that name and the database
