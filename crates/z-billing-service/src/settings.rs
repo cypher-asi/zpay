@@ -142,10 +142,13 @@ pub const ZAUTH_REDIRECT_SIGN_IN: RawRedirectSignIn<'static> = RawRedirectSignIn
 /// `sub` is this identity.
 pub const AURA_GATEWAY: ServiceCaller = ServiceCaller {
     name: "aura-gateway",
-    // PLACEHOLDER: aura-gateway's zauth identity UUID. `None` keeps it out
-    // until zauth issues it a `z-billing` token and the UUID is filled in.
-    identity_id: None,
+    // aura-gateway's zauth service identity, registered in zauth's
+    // `SERVICE_CLIENTS` for the `z-billing` audience (posted by the user).
+    identity_id: Some(AURA_GATEWAY_IDENTITY),
 };
+
+/// aura-gateway's zauth identity UUID: the `sub` of its `z-billing` tokens.
+pub const AURA_GATEWAY_IDENTITY: &str = "c6f4fde9-84f5-43c0-8080-d3ea50806d9c";
 
 /// What <https://zpay.zero.tech> runs.
 pub const PRODUCTION: Settings = Settings {
@@ -195,7 +198,10 @@ pub const fn active() -> &'static Settings {
 
 #[cfg(test)]
 mod tests {
-    use super::{Settings, AURA_GATEWAY, LOCAL, PRODUCTION, STRIPE_PLANS, ZAUTH_REDIRECT_SIGN_IN};
+    use super::{
+        Settings, AURA_GATEWAY, AURA_GATEWAY_IDENTITY, LOCAL, PRODUCTION, STRIPE_PLANS,
+        ZAUTH_REDIRECT_SIGN_IN,
+    };
     use z_billing_core::Plan;
     use crate::config::{is_exact_origin, ServiceConfig};
     use crate::operator_access::OperatorGrants;
@@ -300,12 +306,18 @@ mod tests {
     fn production_lets_in_only_aura_gateway() {
         assert_eq!(PRODUCTION.service_callers, &[AURA_GATEWAY]);
         assert_eq!(AURA_GATEWAY.name, "aura-gateway");
-        // Until its zauth identity is filled in, no service gets in.
-        let config = ServiceConfig::from_settings(&PRODUCTION, false);
+        // The identity the user posted for aura-gateway; changing it locks
+        // aura-gateway out of billing, so it is pinned here.
         assert_eq!(
-            config.service_callers.is_empty(),
-            AURA_GATEWAY.identity_id.is_none()
+            AURA_GATEWAY.identity_id,
+            Some("c6f4fde9-84f5-43c0-8080-d3ea50806d9c")
         );
+        let gateway = uuid::Uuid::parse_str(AURA_GATEWAY_IDENTITY).unwrap();
+        for settings in [&PRODUCTION, &LOCAL] {
+            let config = ServiceConfig::from_settings(settings, false);
+            assert_eq!(config.service_callers.name_of(gateway), Some("aura-gateway"));
+            assert_eq!(config.service_callers.name_of(uuid::Uuid::nil()), None);
+        }
     }
 
     #[test]

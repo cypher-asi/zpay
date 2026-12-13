@@ -33,7 +33,7 @@ operator console's readiness check still use them.
 | `AUTH_BASE_URL` | `auth_base_url` | `https://zauth.zero.tech` | zauth serves its API on the sign-in origin (`vercel.json` routes everything to `zid-server`); `GET https://zauth.zero.tech/.well-known/jwks.json` answers with zauth's Ed25519 key. |
 | `AUTH_ISSUER` | `auth_issuer` | `None` (= `AUTH_BASE_URL`) | zauth's production `JWT_ISSUER` is not in any repo; see "Still unknown". |
 | `AUTH_AUDIENCE` | `auth_audience` | `z-billing` | zpay's token audience (docs/operator-identity.md). |
-| Service callers (replaces the `ZPAY_API_KEY` secret) | `service_callers` | `[AURA_GATEWAY]`, with `AURA_GATEWAY.identity_id` **PLACEHOLDER** `None`: no service gets in | aura-gateway is the only service that calls zpay; its zauth identity does not exist yet (see [aura-gateway: calling zpay](#aura-gateway-calling-zpay)). |
+| Service callers (replaces the `ZPAY_API_KEY` secret) | `service_callers` | `[AURA_GATEWAY]`, with `AURA_GATEWAY.identity_id` = `c6f4fde9-84f5-43c0-8080-d3ea50806d9c` (`AURA_GATEWAY_IDENTITY`) | aura-gateway is the only service that calls zpay; that is its zauth service identity, posted by the user (see [aura-gateway: calling zpay](#aura-gateway-calling-zpay)). |
 | `ZERO_SIGN_IN_*` | `zero_sign_in_redirect` | Off | zauth does not serve `/oauth/authorize` yet. The agreed values are ready in `ZAUTH_REDIRECT_SIGN_IN` (`https://zauth.zero.tech/oauth/authorize`, `zpay-operator`, `https://zpay.zero.tech/operator/api/sign-in/callback`); switch it on when zauth ships the flow. |
 | `FRONTEND_URL` | `frontend_url` | `https://zpay.zero.tech` | zpay's public URL; zpay serves the Checkout return pages `/checkout/success` and `/checkout/cancelled` and the Customer Portal return page `/portal/returned` itself. |
 | `CORS_ORIGINS` | `cors_origins` | `[]`: no cross-origin access | The operator console is same-origin. Production answered no origin before this change either (preflights from zero.tech, zos, aura and wilderworld origins got no `Access-Control-Allow-Origin`). |
@@ -50,10 +50,11 @@ The operators are not in this table: they are the environment variable
 
 ### What a placeholder does
 
+No production setting is a placeholder today. If one is set back to `None`:
+
 - **No service caller identity:** every service endpoint (`/v1/usage/*`,
   `/v1/credits/*-grant`) answers 403 to a valid zauth token and 401 to
-  anything else. Before this change they answered 401 in production too,
-  because `ZPAY_API_KEY` was never set.
+  anything else.
 
 To fill one in, edit `PRODUCTION` in `settings.rs`, run
 `cargo test -p z-billing-service --lib settings` and ship it.
@@ -200,7 +201,7 @@ token**, never a shared secret. This section is the contract for its side.
 | Header | `Authorization: Bearer <zauth access token>`, exactly one. No `X-API-Key`, no `X-Service-Name` (both are ignored), no cookie. |
 | Issuer | `https://zauth.zero.tech` (zpay's `AUTH_BASE_URL` / `AUTH_ISSUER`) |
 | Audience | `z-billing`: the token's `aud` must contain it and must not contain `zero-vault` |
-| Subject | aura-gateway's own zauth identity UUID, the value in `AURA_GATEWAY.identity_id` |
+| Subject | aura-gateway's own zauth identity UUID, `c6f4fde9-84f5-43c0-8080-d3ea50806d9c`, the value in `AURA_GATEWAY.identity_id` |
 | Lifetime | At most 900 seconds (`exp - iat`), on an active zauth session |
 
 zpay checks it like an operator console token
@@ -325,7 +326,8 @@ It prints a token.
    `AUTH_BASE_URL`).
 2. Put that identity UUID in `AURA_GATEWAY.identity_id` in
    `crates/z-billing-service/src/settings.rs`, run
-   `cargo test -p z-billing-service --lib settings` and ship.
+   `cargo test -p z-billing-service --lib settings` and ship. **Done:**
+   `c6f4fde9-84f5-43c0-8080-d3ea50806d9c`.
 3. aura-gateway replaces `Z_BILLING_API_KEY` and its `x-api-key` header with
    the bearer token above, and deploys. The change is built: branch
    `aura/aura-gateway-zauth-handoff-eng201` of this repo holds it on top of
@@ -337,8 +339,9 @@ It prints a token.
    billing is unavailable (403, 503, a second 401, zauth down) the pre-check
    answers `503 BILLING_UNAVAILABLE`, as it did for outages before.
 
-Until step 2 every service endpoint refuses aura-gateway with 403, which is
-no worse than today's 401.
+Step 2 is done, so a valid aura-gateway token is let in. Until step 1 and
+step 3 are live, aura-gateway sends no such token and every service endpoint
+refuses it (401 without a token, 403 for another identity).
 
 ## Not moved yet
 
