@@ -1,0 +1,61 @@
+//! zpay Service - HTTP API for Z Credits and Billing
+//!
+//! This is the main entry point for the zpay service. PostgreSQL is its only
+//! storage backend; `DATABASE_URL` is required, and zpay's tables are in the
+//! schema of the `database_schema` setting.
+
+use std::sync::Arc;
+
+use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
+
+use zpay_service::{anthropic_cost, create_router, database, AppState, ServiceConfig};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    // Initialize tracing
+    tracing_subscriber::registry()
+        .with(
+            tracing_subscriber::EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| "info,zpay=debug".into()),
+        )
+        .with(tracing_subscriber::fmt::layer())
+        .init();
+
+    tracing::info!("Starting zpay Service");
+
+    // Load configuration from environment
+    let config = ServiceConfig::from_env();
+    let Some(database_url) = config.database_url.as_deref() else {
+        return Err("DATABASE_URL is required".into());
+    };
+
+    tracing::info!(
+        listen_addr = %config.listen_addr,
+        database = "postgresql",
+        lago_configured = %config.lago_api_url.is_some(),
+        stripe_configured = %config.stripe_api_key.is_some(),
+        "Service configuration loaded"
+    );
+
+    // zpay runs no migrations: its schema must already have its tables
+    // (docs/configuration.md, Decisions). The check is logged, not fatal.
+    tracing::info!(schema = config.database_schema, "Connecting to PostgreSQL");
+    let (pool, check) = database::connect(database_url, config.database_schema, 20).await?;
+
+    let store: Arc<dyn zpay_store::Store> = Arc::new(zpay_store::PgStore::new(pool));
+
+    // Build app state
+    let state = AppState::new(store, config.clone()).with_database_check(check);
+    anthropic_cost::spawn_daily_sync(&config);
+
+    // Create the router
+    let app = create_router(state);
+    tracing::info!("Router configured with all API endpoints");
+
+    // Start HTTP server
+    tracing::info!(listen_addr = %config.listen_addr, "Starting HTTP server");
+    let listener = tokio::net::TcpListener::bind(&config.listen_addr).await?;
+    axum::serve(listener, app).await?;
+
+    Ok(())
+}

@@ -1,6 +1,6 @@
-# Z-Billing v0.1.0 - System Overview
+# zpay v0.1.0 - System Overview
 
-Z-Billing is a credit-based billing system for the Cypher Ecosystem and Zero Tech, providing usage tracking, subscription management, and payment processing.
+zpay is a credit-based billing system for the Cypher Ecosystem and Zero Tech, providing usage tracking, subscription management, and payment processing.
 
 ## Z Credit Unit
 
@@ -14,11 +14,11 @@ Z-Billing is a credit-based billing system for the Cypher Ecosystem and Zero Tec
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────┐
-│                              z-billing                                       │
+│                              zpay                                            │
 ├─────────────────────────────────────────────────────────────────────────────┤
 │                                                                             │
 │  ┌─────────────────────────────────────────────────────────────────────┐   │
-│  │                      z-billing-service                               │   │
+│  │                      zpay-service                                    │   │
 │  │                                                                      │   │
 │  │   ┌──────────┐  ┌──────────┐  ┌──────────┐  ┌──────────────────┐   │   │
 │  │   │ handlers │  │   auth   │  │  routes  │  │   integrations   │   │   │
@@ -34,7 +34,7 @@ Z-Billing is a credit-based billing system for the Cypher Ecosystem and Zero Tec
 │                                   │                                         │
 │                                   ▼                                         │
 │  ┌─────────────────────────────────────────────────────────────────────┐   │
-│  │                       z-billing-store                                │   │
+│  │                       zpay-store                                     │   │
 │  │                                                                      │   │
 │  │   Store trait  ──────▶  PgStore (PostgreSQL via sqlx)               │   │
 │  │                                                                      │   │
@@ -45,7 +45,7 @@ Z-Billing is a credit-based billing system for the Cypher Ecosystem and Zero Tec
 │                                   │                                         │
 │                                   ▼                                         │
 │  ┌─────────────────────────────────────────────────────────────────────┐   │
-│  │                        z-billing-core                                │   │
+│  │                        zpay-core                                     │   │
 │  │                                                                      │   │
 │  │   Domain Types (no I/O):                                            │   │
 │  │   • ids      - UserId, TransactionId, AgentId                       │   │
@@ -56,13 +56,13 @@ Z-Billing is a credit-based billing system for the Cypher Ecosystem and Zero Tec
 │  └─────────────────────────────────────────────────────────────────────┘   │
 │                                                                             │
 │  ┌─────────────────────────────────────────────────────────────────────┐   │
-│  │                       z-billing-client                               │   │
+│  │                       zpay-client                                    │   │
 │  │                                                                      │   │
-│  │   HTTP client library for consuming z-billing API                   │   │
+│  │   HTTP client library for consuming the zpay API                    │   │
 │  └─────────────────────────────────────────────────────────────────────┘   │
 │                                                                             │
 │  ┌─────────────────────────────────────────────────────────────────────┐   │
-│  │                        z-billing-lago                                │   │
+│  │                        zpay-lago                                     │   │
 │  │                                                                      │   │
 │  │   Lago deployment management via Docker Compose:                    │   │
 │  │   • LagoDeployment  - start, stop, restart, status, logs            │   │
@@ -75,22 +75,22 @@ Z-Billing is a credit-based billing system for the Cypher Ecosystem and Zero Tec
 ## Crate Dependencies
 
 ```
-z-billing-service ───▶ z-billing-store ───▶ z-billing-core
+zpay-service      ───▶ zpay-store      ───▶ zpay-core     
         │                                          ▲
         └──────────────────────────────────────────┘
    
-z-billing-client ───▶ z-billing-core
+zpay-client      ───▶ zpay-core     
 
-z-billing-lago (standalone - Docker Compose tooling)
+zpay-lago (standalone - Docker Compose tooling)
 ```
 
 | Crate               | Purpose                                         |
 |---------------------|-------------------------------------------------|
-| `z-billing-core`    | Domain types, no I/O (pure Rust)                |
-| `z-billing-store`   | PostgreSQL persistence layer, `Store` trait     |
-| `z-billing-service` | HTTP API server with Axum, integrations         |
-| `z-billing-client`  | HTTP client library for consumers               |
-| `z-billing-lago`    | Lago deployment management via Docker Compose   |
+| `zpay-core`    | Domain types, no I/O (pure Rust)                |
+| `zpay-store`   | PostgreSQL persistence layer, `Store` trait     |
+| `zpay-service` | HTTP API server with Axum, integrations         |
+| `zpay-client`  | HTTP client library for consumers               |
+| `zpay-lago`    | Lago deployment management via Docker Compose   |
 
 ## Core Concepts
 
@@ -125,7 +125,7 @@ Usage costs are calculated based on:
 Authentication provider for end users:
 - JWT tokens validated via JWKS endpoint
 - User ID extracted from `sub` claim
-- Expected audience: `z-billing`
+- Expected audience: `zpay`
 
 ### Stripe
 

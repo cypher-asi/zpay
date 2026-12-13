@@ -28,7 +28,7 @@
       "state": "pending"
     }
   ],
-  "summary": "Queued the no-code test commit `65394317` for `origin/master` in [PR #14](https://github.com/cypher-asi/z-billing/pull/14). At verification, `master` was still at `6015af27`; the test had not landed. The commit and PR title include `[skip render]` to skip Render auto-deploy.",
+  "summary": "Queued the no-code test commit `65394317` for `origin/master` in [PR #14](https://github.com/cypher-asi/zpay/pull/14). At verification, `master` was still at `6015af27`; the test had not landed. The commit and PR title include `[skip render]` to skip Render auto-deploy.",
   "updated_ms": 1796622885603,
   "created_ms": 1796622507579
 }

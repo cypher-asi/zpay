@@ -4,7 +4,7 @@
 // recorded, running past the script fails) and a fake localStorage holding
 // zauth's `zid.session`, so each case asserts exactly what was sent and
 // which screen the console lands on. The redirect flow itself runs on the
-// server (crates/z-billing-service/tests/operator_sign_in.rs); here only the
+// server (crates/zpay-service/tests/operator_sign_in.rs); here only the
 // console's side is covered: the options check and the result notices.
 
 import assert from 'node:assert/strict';

@@ -1,4 +1,4 @@
-# Z-Billing v0.1.0 - Credit Transactions
+# zpay v0.1.0 - Credit Transactions
 
 This document specifies the credit transaction system for tracking all balance changes.
 

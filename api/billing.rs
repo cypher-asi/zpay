@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use tower::Layer;
 use vercel_runtime::{axum::VercelLayer, Error};
-use z_billing_service::{create_router, database, AppState, ServiceConfig};
-use z_billing_store::PgStore;
+use zpay_service::{create_router, database, AppState, ServiceConfig};
+use zpay_store::PgStore;
 
 #[tokio::main]
 async fn main() -> Result<(), Error> {

@@ -30,7 +30,7 @@
       }
     }
   ],
-  "summary": "z-billing explicitly matches a zOS authentication convention used by `zero-payments-server`. I found no evidence in z-billing of a direct billing call between the services or a shared deployment.",
+  "summary": "zpay explicitly matches a zOS authentication convention used by `zero-payments-server`. I found no evidence in zpay of a direct billing call between the services or a shared deployment.",
   "updated_ms": 1796623649441,
   "created_ms": 1796623597460
 }

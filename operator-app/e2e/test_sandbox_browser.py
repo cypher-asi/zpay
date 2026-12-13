@@ -40,7 +40,7 @@ BUTTONS = [
     ("Read account, balance and recent transactions", f"{PAGE}/readback"),
 ]
 CARGO = [
-    "cargo", "test", "--offline", "--locked", "-p", "z-billing-service", "--lib",
+    "cargo", "test", "--offline", "--locked", "-p", "zpay-service", "--lib",
     "handlers::operator::export_sandbox_browser_page", "--", "--exact",
 ]
 

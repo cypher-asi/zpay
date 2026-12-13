@@ -23,7 +23,7 @@
       "ready": true
     }
   ],
-  "summary": "`git_ship` completed. There were no new changes to commit: the signed-order replay fix was already merged into `main` as `da66585` through [PR #28](https://github.com/cypher-asi/z-billing/pull/28).",
+  "summary": "`git_ship` completed. There were no new changes to commit: the signed-order replay fix was already merged into `main` as `da66585` through [PR #28](https://github.com/cypher-asi/zpay/pull/28).",
   "updated_ms": 1796662633832,
   "created_ms": 1796662241704
 }

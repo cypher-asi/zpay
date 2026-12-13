@@ -1,10 +1,10 @@
-# Z-Billing v0.1.0 - Usage Events
+# zpay v0.1.0 - Usage Events
 
 This document specifies the usage event system for tracking resource consumption.
 
 ## Overview
 
-Usage events are reported by services (aura-gateway) to z-billing for:
+Usage events are reported by services (aura-gateway) to zpay for:
 
 1. **Credit deduction**: Immediate balance reduction
 2. **Analytics forwarding**: Usage data sent to Lago for dashboards
@@ -252,7 +252,7 @@ Second request: event_id="evt_123" → Rejected as duplicate, no charge
            │
            ▼
   ┌──────────────────┐
-  │  z-billing       │
+  │  zpay            │
   │  Service         │
   └────────┬─────────┘
            │
@@ -304,7 +304,7 @@ Second request: event_id="evt_123" → Rejected as duplicate, no charge
 
 ```http
 POST /v1/usage
-Authorization: Bearer <zauth access token, aud z-billing>
+Authorization: Bearer <zauth access token, aud zpay>
 Content-Type: application/json
 
 {
@@ -329,7 +329,7 @@ Content-Type: application/json
 
 ```http
 POST /v1/usage/batch
-Authorization: Bearer <zauth access token, aud z-billing>
+Authorization: Bearer <zauth access token, aud zpay>
 Content-Type: application/json
 
 {
@@ -378,7 +378,7 @@ Content-Type: application/json
 
 Usage events are forwarded to Lago for analytics (non-blocking):
 
-| z-billing Metric | Lago Metric Code     |
+| zpay Metric      | Lago Metric Code     |
 |------------------|----------------------|
 | LLM Input Tokens | `llm_input_tokens`   |
 | LLM Output Tokens| `llm_output_tokens`  |
@@ -395,7 +395,7 @@ Services can check if a user has sufficient balance before starting work:
 
 ```http
 POST /v1/usage/check
-Authorization: Bearer <zauth access token, aud z-billing>
+Authorization: Bearer <zauth access token, aud zpay>
 Content-Type: application/json
 
 {

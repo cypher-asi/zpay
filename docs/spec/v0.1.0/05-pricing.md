@@ -1,4 +1,4 @@
-# Z-Billing v0.1.0 - Pricing Configuration
+# zpay v0.1.0 - Pricing Configuration
 
 This document specifies the pricing configuration for all billable resources.
 
@@ -146,7 +146,7 @@ Claude Fable 5.1 and Claude Mythos 5.1 require at least 512 prompt tokens for
 prompt caching. Their cache reads are the Anthropic pricing exception at
 $0.25 per million tokens (0.025× base input); 5-minute and 1-hour cache writes
 cost $12.50 and $20 per million tokens. aura-gateway supplies the cache-aware
-`cost_cents` override, while this table provides z-billing's uncached fallback.
+`cost_cents` override, while this table provides zpay's uncached fallback.
 
 For GPT-5.6, GPT-5.5, and GPT-5.4, prompts above 272,000 input tokens price the
 entire request at 2x the input rate and 1.5x the output rate. The threshold
@@ -158,11 +158,11 @@ xAI prompts at or above 200,000 tokens use 2x input and output rates. Gemini
 
 Grok 4.6 cached input is $0.50 per million tokens below the threshold and
 $1.00 per million at or above it. aura-gateway reports cache-aware xAI usage
-to z-billing as an explicit precomputed cost override.
+to zpay as an explicit precomputed cost override.
 
 GPT-5.6 cache writes are billed by aura-gateway at 1.25x the uncached input
 rate and cache reads at the discounted cached-input rate. Cache-aware usage
-is reported to z-billing as an explicit precomputed cost override.
+is reported to zpay as an explicit precomputed cost override.
 
 Kimi K3 cache hits are $0.30 per million input tokens. aura-gateway reports
 cache-aware K3 requests with the same explicit precomputed cost override.

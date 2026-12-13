@@ -59,7 +59,7 @@ REPOSITORY = 'cypher-asi/zpay'
 MAX_BODY = 32 * 1024 * 1024
 ROOT_DIRECTORIES = (None, '', '.', './')
 # Project names that say nothing new; any other name is not shown.
-PROJECT_NAMES = ('zpay', 'z-pay', 'z-billing', 'zbilling', 'zpay-billing')
+PROJECT_NAMES = ('zpay', 'z-pay', 'zpay-billing')
 # Variables that could hold a database setting under another name.
 DATABASE_NAMES = (
     'DATABASE_URL', 'DATABASE_URL_UNPOOLED', 'POSTGRES_URL', 'POSTGRES_PRISMA_URL', 'POSTGRES_URL_NON_POOLING',
@@ -610,7 +610,7 @@ RUST_NAMES = frozenset((
     'ConnectionReset', 'ConnectionAborted', 'TimedOut', 'NotFound', 'PermissionDenied', 'AddrInUse',
     'BrokenPipe', 'UnexpectedEof', 'InvalidInput', 'InvalidData', 'InvalidCertificate', 'UnknownIssuer',
     'NotValidForName', 'HandshakeFailure', 'AlertReceived'))
-# Progress messages of the service binary (crates/z-billing-service/src/main.rs), which
+# Progress messages of the service binary (crates/zpay-service/src/main.rs), which
 # older deployments ran as the function: they show how far startup got.
 STAGES = (
     (r'Starting zpay Service', 'stage: service binary started'),

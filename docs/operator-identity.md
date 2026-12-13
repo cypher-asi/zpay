@@ -22,7 +22,7 @@ Signing in never makes someone an operator by itself, and nothing in the token
 | 503 | `{"error":"sign_in_unavailable","identityVerified":false,"operatorAuthorized":false}` | zero sign in keys or introspection could not be reached; nothing is authorized |
 
 Every answer is `Cache-Control: no-store`. The route is always mounted
-(`crates/z-billing-service/src/handlers/operator_session.rs`).
+(`crates/zpay-service/src/handlers/operator_session.rs`).
 
 ## One rule for every operator route
 
@@ -58,7 +58,7 @@ verifies its access tokens the way zauth issues them (read at zauth
 - **Issuer:** `iss` must equal `AUTH_ISSUER`, or `AUTH_BASE_URL` without a
   trailing slash when `AUTH_ISSUER` is unset.
 - **Audience:** the `aud` array must contain `AUTH_AUDIENCE` (default
-  `z-billing`) and must not contain `zero-vault`, zauth's default audience. If
+  `zpay`) and must not contain `zero-vault`, zauth's default audience. If
   `AUTH_AUDIENCE` is itself `zero-vault`, every token is refused.
 - **Freshness:** `iat <= nbf < exp`, a lifetime (`exp - iat`) of at most 900
   seconds, `nbf` no more than 30 seconds in the future, and `exp` still ahead.
@@ -114,7 +114,7 @@ environment variables (`AUTH_COOKIE_SECRET` is a secret).
 |---|---|---|
 | `AUTH_BASE_URL` | `https://zauth.zero.tech` | Where zero sign in (zauth) serves `/.well-known/jwks.json` and `/v1/auth/introspect` |
 | `AUTH_ISSUER` | `AUTH_BASE_URL` | Expected `iss`; must equal zauth's `JWT_ISSUER` |
-| `AUTH_AUDIENCE` | `z-billing` | Expected entry in `aud`; must match zauth's `JWT_AUDIENCE`; never `zero-vault` |
+| `AUTH_AUDIENCE` | `zpay` | Expected entry in `aud`; must match zauth's `JWT_AUDIENCE`; never `zero-vault` |
 | `OPERATOR_IDENTITY_IDS` (environment) | set in the zpay Vercel project | Operator grant: zero sign in identity UUIDs |
 | `AUTH_COOKIE_SECRET` (secret) | as set | Not used for operator sessions; only for the existing zOS HS256 routes |
 | `ZERO_SIGN_IN_AUTHORIZE_URL`, `ZERO_SIGN_IN_CLIENT_ID`, `ZERO_SIGN_IN_REDIRECT_URI` | off (prepared in `ZAUTH_REDIRECT_SIGN_IN`) | zauth's authorize page, `zpay-operator`, and `https://zpay.zero.tech/operator/api/sign-in/callback`; all three turn on "Continue with zero sign in" ([operator-sign-in.md](operator-sign-in.md#cross-site-sign-in-the-redirect-flow)) |
@@ -129,7 +129,7 @@ console stays locked.
    serves zauth's JWKS. `AUTH_ISSUER` must equal zauth's production
    `JWT_ISSUER` (unset there means `https://zid.zero.tech`).
 2. **A billing audience.** That deployment must issue tokens whose `aud` is
-   `AUTH_AUDIENCE` (`z-billing` by default). zauth issues one audience per
+   `AUTH_AUDIENCE` (`zpay` by default). zauth issues one audience per
    server (`JWT_AUDIENCE`, default `zero-vault`), and `zero-vault` tokens are
    refused here.
 3. **Token lifetime of 900 seconds or less** (zauth's default

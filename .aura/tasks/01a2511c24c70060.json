@@ -7,7 +7,7 @@
   "items": [
     {
       "id": "render-test",
-      "content": "Verify Render’s repo and branch, test deploy the intended revision, and check live health (needs you: Authenticate this project session to Render with permission to inspect and deploy the existing z-billing service. Do not paste credentials into chat.)",
+      "content": "Verify Render’s repo and branch, test deploy the intended revision, and check live health (needs you: Authenticate this project session to Render with permission to inspect and deploy the existing zpay service. Do not paste credentials into chat.)",
       "state": "closed",
       "assignee": "ENG56"
     },
@@ -38,7 +38,7 @@
     },
     {
       "id": "port",
-      "content": "Port the verified contract and behavior to z-billing in Rust, with compatibility tests",
+      "content": "Port the verified contract and behavior to zpay in Rust, with compatibility tests",
       "state": "closed"
     },
     {

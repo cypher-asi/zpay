@@ -1,8 +1,8 @@
-# Hand-off to #zauth: z-billing service tokens for aura-gateway
+# Hand-off to #zauth: zpay service tokens for aura-gateway
 
 From #zpay. Paste this into #zauth. Built by ENG202 (archived) on top of
 ENG184's OAuth/PKCE change. Neither has been opened as a zauth PR: no PR in
-cypher-asi/zauth mentions `SERVICE_CLIENTS`, service clients or `z-billing`
+cypher-asi/zauth mentions `SERVICE_CLIENTS` or service clients
 (checked 2026-12-12, zauth `main` = `e7998e1`, live on
 https://zauth.zero.tech/health).
 
@@ -15,7 +15,7 @@ zauth's tree, not zpay's:
 | Commit | What | Land it? |
 |---|---|---|
 | `853ce18` | ENG184: "Sign in to zpay's operator console with zauth: authorization code + PKCE" (`OAUTH_CLIENTS`, `/oauth/authorize`) | Yes, first. The service-token commit uses its client audiences, `issue_client_token` and `introspect_token_any_audience`. |
-| `a4db522` | ENG202: "Service tokens: aura-gateway signs in with its machine key for z-billing" | Yes |
+| `a4db522` | ENG202: service tokens, aura-gateway signs in with its machine key for zpay | Yes |
 | `0ae2d86` | `PR.md` only, the PR description | **No.** Use its text as the PR body; don't commit the file. |
 
 Both commits sit on zauth `07a7dc6`, which is in zauth `main`. Cherry-picked
@@ -31,7 +31,7 @@ git fetch origin main
 git fetch https://github.com/cypher-asi/zpay.git \
   aura/zauth-service-tokens-handoff-eng202
 git show FETCH_HEAD:PR.md > /tmp/zauth-service-tokens-PR.md   # PR body
-git checkout -b aura/service-tokens-z-billing origin/main
+git checkout -b aura/service-tokens-zpay origin/main
 git cherry-pick 853ce18 a4db522
 ```
 
@@ -45,7 +45,7 @@ Land both commits together as **one #zauth queue entry** (see Decisions).
   service identities: `{client_id, identity_id, audience[, disabled]}`. Unset
   means zauth behaves exactly as before. An invalid value stops startup.
 - **`POST /v1/auth/login/machine`** takes an optional `"audience"`. A
-  registered service gets an access token with `aud: ["z-billing"]`,
+  registered service gets an access token with `aud: ["zpay"]`,
   `capabilities: []` and a lifetime of `min(ACCESS_TOKEN_EXPIRY_SECONDS, 900)`,
   on a real session with a refresh token. Anyone not registered gets 403.
 - **`/v1/auth/refresh`** keeps that audience. **`/v1/auth/introspect`** is the
@@ -83,7 +83,7 @@ Land both commits together as **one #zauth queue entry** (see Decisions).
   the merge, `https://zauth.zero.tech/health` should show the merge commit in
   `commit`.
 - **Config at merge:** none required. With `SERVICE_CLIENTS` unset, nothing
-  changes. Keep `JWT_AUDIENCE` different from `z-billing`, or startup refuses.
+  changes. Keep `JWT_AUDIENCE` different from `zpay`, or startup refuses.
   `JWT_ISSUER` is already `https://zauth.zero.tech` in production (set by
   the user).
 
@@ -95,7 +95,7 @@ zauth's public API (`POST /v1/identity`), so it needs no database access.
 
 ```sh
 cargo run -q -p zid-client -- --server https://zauth.zero.tech \
-  create-service-identity --name aura-gateway --audience z-billing \
+  create-service-identity --name aura-gateway --audience zpay \
   --out aura-gateway.credential
 ```
 
@@ -109,7 +109,7 @@ Service identity created on https://zauth.zero.tech
 
 Next:
   1. zauth: set SERVICE_CLIENTS (merge with any existing entries) and redeploy:
-     SERVICE_CLIENTS='[{"audience":"z-billing","client_id":"aura-gateway","identity_id":"<UUID>"}]'
+     SERVICE_CLIENTS='[{"audience":"zpay","client_id":"aura-gateway","identity_id":"<UUID>"}]'
   ...
 ```
 
@@ -126,7 +126,7 @@ it, but the secret it writes must go straight into aura-gateway's secrets
 (or merge into the existing array):
 
 ```
-SERVICE_CLIENTS=[{"client_id":"aura-gateway","identity_id":"<UUID>","audience":"z-billing"}]
+SERVICE_CLIENTS=[{"client_id":"aura-gateway","identity_id":"<UUID>","audience":"zpay"}]
 ```
 
 With the CLI, run `vercel env add SERVICE_CLIENTS production` and paste the
@@ -163,11 +163,11 @@ where the credential file is, before deleting it (step C):
 
 ```sh
 cargo run -q -p zid-client -- --server https://zauth.zero.tech \
-  service-token --audience z-billing \
+  service-token --audience zpay \
   --credential-file aura-gateway.credential > token.json
 TOKEN=$(jq -r .access_token token.json)
 
-# Claims: expect iss "https://zauth.zero.tech", aud ["z-billing"],
+# Claims: expect iss "https://zauth.zero.tech", aud ["zpay"],
 # sub = the identity_id from step A, exp - iat <= 900.
 python3 -c 'import sys,json,base64;p=sys.argv[1].split(".")[1];c=json.loads(base64.urlsafe_b64decode(p+"="*(-len(p)%4)));print(json.dumps({k:c.get(k) for k in ("iss","aud","sub","iat","exp")},indent=1));print("lifetime",c["exp"]-c["iat"])' "$TOKEN"
 
@@ -189,7 +189,7 @@ holds the credential (USER-ONLY, same reason as step A).
 Post aura-gateway's **identity UUID** (the `identity_id:` line from step A,
 not `machine_id:`) back to **#zpay**, along with the step D result (iss, aud,
 `active`). #zpay then sets `AURA_GATEWAY.identity_id` in
-`crates/z-billing-service/src/settings.rs` and ships it. The UUID is not a
+`crates/zpay-service/src/settings.rs` and ships it. The UUID is not a
 secret; the credential file is.
 
 **Done:** the user posted `c6f4fde9-84f5-43c0-8080-d3ea50806d9c` and zpay
@@ -252,7 +252,7 @@ subcommand or plaintext column for it:
 | `"identity_id"` in `SERVICE_CLIENTS`, zauth Vercel Production env | After step B | USER-ONLY (Vercel production) |
 | `ZAUTH_IDENTITY_ID` in aura-gateway's deployment env | After step C | USER-ONLY |
 | `sub` of a token from `service-token`, or `identity_id` in its JSON | Any time with the credential | Holder of the credential |
-| `AURA_GATEWAY.identity_id` in zpay `crates/z-billing-service/src/settings.rs` | After #zpay sets it | Anyone (public repo) |
+| `AURA_GATEWAY.identity_id` in zpay `crates/zpay-service/src/settings.rs` | After #zpay sets it | Anyone (public repo) |
 
 If the step A output and the credential file are both lost before step B,
 the UUID can't be recovered in any useful way. Run step A again; the old

@@ -60,7 +60,7 @@ On each page load (`startConsole` in `operator-app/src/assets/app.js`):
    value has zauth's shape and an unexpired access token, the console sends it
    **once** as `POST /operator/api/session` with `Authorization: Bearer`, with
    no prompt. The server verifies it exactly like any zero sign in token
-   (EdDSA via JWKS, issuer, audience `z-billing`, at most 900 seconds,
+   (EdDSA via JWKS, issuer, audience `zpay`, at most 900 seconds,
    introspection) and then checks `OPERATOR_IDENTITY_IDS`. On 200 it sets the
    cookie and the catalog loads.
 3. **Otherwise the sign-in screen**, with a notice that says why. On this
@@ -119,7 +119,7 @@ zauth gives other sites no way to read its session today (checked at zauth
   `https://zauth.zero.tech/v1/auth/refresh` gets no
   `Access-Control-Allow-Origin` (`CORS_ALLOWED_ORIGINS` does not list zpay).
 - **One audience per server.** zauth issues `JWT_AUDIENCE` (default
-  `zero-vault`) for every token; zpay accepts only `z-billing`.
+  `zero-vault`) for every token; zpay accepts only `zpay`.
 
 So the console reads zauth's exact key and structure where a browser lets it:
 zpay.zero.tech's own localStorage. Anything that leaves a zero sign in session
@@ -132,7 +132,7 @@ For "signed in at zauth.zero.tech, open zpay, already in", zpay uses a
 redirect flow shaped like OAuth 2.0's authorization code grant with PKCE
 (RFC 6749, RFC 7636): zpay sends the operator to zauth, zauth returns them
 only to one exact allowlisted URL on zpay.zero.tech, and zpay's server
-exchanges the one-time code for a short-lived `z-billing` token. zpay's side
+exchanges the one-time code for a short-lived `zpay` token. zpay's side
 is built and **off by default**; zauth's side is being built against the
 contract below.
 
@@ -172,7 +172,7 @@ sequenceDiagram
   A-->>B: 303 to the exact redirect_uri?code&state
   B->>Z: GET /operator/api/sign-in/callback?code&state
   Z->>A: POST /v1/oauth/token (code, code_verifier)
-  A-->>Z: {access_token (aud z-billing, <=900 s)}
+  A-->>Z: {access_token (aud zpay, <=900 s)}
   Z->>A: JWKS + introspection (as for every token)
   Z-->>B: 303 /operator + access_token cookie
 ```
@@ -186,9 +186,9 @@ PKCE `S256` required, exactly one redirect URI:
 https://zpay.zero.tech/operator/api/sign-in/callback
 ```
 
-Tokens issued to it carry `aud: ["z-billing"]` and live at most 900 seconds.
+Tokens issued to it carry `aud: ["zpay"]` and live at most 900 seconds.
 
-**zpay's routes** (`crates/z-billing-service/src/handlers/operator_sign_in.rs`;
+**zpay's routes** (`crates/zpay-service/src/handlers/operator_sign_in.rs`;
 all answers `Cache-Control: no-store`; none needs a session):
 
 | Route | Answer |
@@ -215,7 +215,7 @@ all answers `Cache-Control: no-store`; none needs a session):
   read. The `200` answer must hold a non-empty `access_token` (and
   `token_type` `Bearer`, when present).
 - **The token is then checked like every zero sign in token** (EdDSA via
-  JWKS, issuer, audience `z-billing`, at most 900 seconds, introspection) and
+  JWKS, issuer, audience `zpay`, at most 900 seconds, introspection) and
   against `OPERATOR_IDENTITY_IDS`. Only then is the `access_token` cookie set,
   exactly as `POST /operator/api/session` sets it.
 
@@ -236,7 +236,7 @@ token.
 ### What zauth has to add
 
 1. **Client registry** with `zpay-operator` as above: public, PKCE `S256`
-   required, the one exact redirect URI, audience `z-billing`.
+   required, the one exact redirect URI, audience `zpay`.
 2. **`GET https://zauth.zero.tech/oauth/authorize`** taking `response_type=code`,
    `client_id`, `redirect_uri`, `code_challenge`, `code_challenge_method=S256`
    and `state`. An unknown client, a redirect URI that is not an exact match,
@@ -249,7 +249,7 @@ token.
    seconds and is bound to the client, the redirect URI and the challenge;
    `S256(code_verifier)` must equal the challenge. It answers
    `{"access_token": "…", "token_type": "Bearer", "expires_in": <=900}`, an
-   EdDSA token with `aud: ["z-billing"]` on a real session so introspection
+   EdDSA token with `aud: ["zpay"]` on a real session so introspection
    works. Errors follow RFC 6749 (`400 invalid_grant`, `invalid_request`,
    `401 invalid_client`).
 4. **The same issuer and keys** as zpay's `AUTH_BASE_URL` / `AUTH_ISSUER`.
@@ -273,7 +273,7 @@ an `S256` challenge) and `/v1/oauth/token` (checking `S256(code_verifier)`):
 ### Turning it on
 
 zpay's settings, prepared as `ZAUTH_REDIRECT_SIGN_IN` in
-`crates/z-billing-service/src/settings.rs`: set
+`crates/zpay-service/src/settings.rs`: set
 `PRODUCTION.zero_sign_in_redirect` to it and ship (all three required; any
 invalid one keeps the flow off and is logged by name):
 
@@ -296,7 +296,7 @@ Vercel route changes: `/operator/api/*` already reaches the billing function.
   that already passes (storage never read), a network failure, pasted input,
   sign-out clearing the key, the sign-in options check, and each redirect
   outcome's notice.
-- `crates/z-billing-service/tests/operator_sign_in.rs`: the redirect flow on
+- `crates/zpay-service/tests/operator_sign_in.rs`: the redirect flow on
   the server against a stand-in zauth: options, start (off and on, PKCE
   parameters, cookie flags), a callback with good state, bad or missing
   state, cancel, a failed exchange (400, 5xx, unreachable, no token), a

@@ -41,7 +41,7 @@ event. For requests reported by `aura-gateway`, it now includes:
 All cost metadata is allowlisted by zpay and is accepted only from the
 trusted `aura-gateway` service. That name comes from the caller's verified
 zauth identity (an allowed service caller in
-`crates/z-billing-service/src/settings.rs`), never from a request header; see
+`crates/zpay-service/src/settings.rs`), never from a request header; see
 [configuration.md](configuration.md#aura-gateway-calling-zpay).
 
 ### `anthropic_provider_cost`

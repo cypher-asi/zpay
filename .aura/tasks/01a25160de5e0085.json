@@ -1,13 +1,13 @@
 {
   "id": "01a25160de5e0085",
-  "title": "no we will run the z-billing service on vercel and not use render anymore",
+  "title": "no we will run the zpay service on vercel and not use render anymore",
   "state": "closed",
   "agent_id": "9aa87f9ffe103889e8949818fa57debe9be5d7a29a4459274654e414f72e8143",
   "agent_name": "coordinator",
   "items": [
     {
       "id": "render-test",
-      "content": "Superseded: do not deploy z-billing to Render.",
+      "content": "Superseded: do not deploy zpay to Render.",
       "state": "cancelled",
       "assignee": "ENG56"
     },

@@ -1,6 +1,6 @@
 {
   "id": "01a24f018f650028",
-  "title": "COO9: Verify Render connection and deploy z-billing",
+  "title": "COO9: Verify Render connection and deploy zpay",
   "state": "closed",
   "agent_id": "c7ae53fd150e8f7ebc8689932cef8b4d0419060dcd5b2481423062081fb51812",
   "agent_name": "engineer #56",
@@ -24,7 +24,7 @@
       "state": "cancelled"
     }
   ],
-  "summary": "Stopped before deploying. `git ls-remote` confirmed `github.com/cypher-asi/z-billing.git` → `refs/heads/master` at `6015af270e6617c6405c2f4ff65338a19312f886`. EXP137’s WIP was not used.",
+  "summary": "Stopped before deploying. `git ls-remote` confirmed `github.com/cypher-asi/zpay.git` → `refs/heads/master` at `6015af270e6617c6405c2f4ff65338a19312f886`. EXP137’s WIP was not used.",
   "updated_ms": 1796621863522,
   "created_ms": 1796621832037
 }

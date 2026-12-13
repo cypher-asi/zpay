@@ -12,8 +12,6 @@ Repository: [cypher-asi/zpay](https://github.com/cypher-asi/zpay)
 
 Intended public domain: `zpay.zero.tech`
 
-The Rust crates, JWT audience, and health response retain their `z-billing` identifiers for compatibility.
-
 ---
 
 ## Quick Start
@@ -27,7 +25,7 @@ The Rust crates, JWT audience, and health response retain their `z-billing` iden
 
 ```
 export DATABASE_URL=postgres://...   # plus any other secrets you need, below
-cargo run -p z-billing-service --features local-dev
+cargo run -p zpay-service --features local-dev
 ```
 
 The server starts on `http://127.0.0.1:8080` with the developer settings
@@ -44,7 +42,7 @@ curl http://localhost:8080/health
 
 Non-secret settings (zero sign in URLs, Stripe plans, return URL, CORS,
 limits) are constants in
-[`crates/z-billing-service/src/settings.rs`](crates/z-billing-service/src/settings.rs),
+[`crates/zpay-service/src/settings.rs`](crates/zpay-service/src/settings.rs),
 not environment variables. See [docs/configuration.md](docs/configuration.md)
 for the production values and how to change them.
 
@@ -76,7 +74,7 @@ lists them.
 
 **User endpoints** (balance, purchases) accept a JWT in the `Authorization: Bearer <token>` header. Both RS256 (Auth0 JWKS) and HS256 (shared secret) tokens are accepted — same token format as aura-network and aura-storage.
 
-**Service endpoints** (`POST /v1/usage`, `/v1/usage/batch`, `/v1/usage/quote`, `/v1/usage/check`, and `POST /v1/credits/signup-grant`, `/v1/credits/daily-grant`, `/v1/credits/referral-grant`) accept only `Authorization: Bearer <token>`, where the token is a zero sign in ([zauth](https://zauth.zero.tech)) access token for zpay's audience `z-billing`. It is verified like an operator console token (EdDSA via the zauth JWKS, issuer, audience, at most 900 s lifetime, introspection; a positive introspection answer for a service caller is reused for at most 60 s, so a revocation reaches zpay within 60 s), and its identity (`sub`) must be an allowed service caller in [`settings.rs`](crates/z-billing-service/src/settings.rs). The only caller is aura-gateway (`AURA_GATEWAY`), zauth identity `c6f4fde9-84f5-43c0-8080-d3ea50806d9c`. A missing, invalid, expired, wrong-audience or revoked token gets 401, a valid token from another identity gets 403, and 503 means zauth could not be reached. There is no shared secret: `X-API-Key` and `X-Service-Name` grant nothing. See [docs/configuration.md](docs/configuration.md#aura-gateway-calling-zpay) ("aura-gateway: calling zpay" and its [Decisions](docs/configuration.md#decisions)).
+**Service endpoints** (`POST /v1/usage`, `/v1/usage/batch`, `/v1/usage/quote`, `/v1/usage/check`, and `POST /v1/credits/signup-grant`, `/v1/credits/daily-grant`, `/v1/credits/referral-grant`) accept only `Authorization: Bearer <token>`, where the token is a zero sign in ([zauth](https://zauth.zero.tech)) access token for zpay's audience `zpay`. It is verified like an operator console token (EdDSA via the zauth JWKS, issuer, audience, at most 900 s lifetime, introspection; a positive introspection answer for a service caller is reused for at most 60 s, so a revocation reaches zpay within 60 s), and its identity (`sub`) must be an allowed service caller in [`settings.rs`](crates/zpay-service/src/settings.rs). The only caller is aura-gateway (`AURA_GATEWAY`), zauth identity `c6f4fde9-84f5-43c0-8080-d3ea50806d9c`. A missing, invalid, expired, wrong-audience or revoked token gets 401, a valid token from another identity gets 403, and 503 means zauth could not be reached. There is no shared secret: `X-API-Key` and `X-Service-Name` grant nothing. See [docs/configuration.md](docs/configuration.md#aura-gateway-calling-zpay) ("aura-gateway: calling zpay" and its [Decisions](docs/configuration.md#decisions)).
 
 **Admin endpoints** (manual credit operations) use `X-Admin-Key` header.
 
@@ -97,11 +95,11 @@ provider-cost and margin metric definitions.
 
 | Crate | Description |
 |---|---|
-| **z-billing-core** | Domain types (accounts, credits, pricing, usage events) |
-| **z-billing-store** | Storage layer with PostgreSQL backend (`Store` trait) |
-| **z-billing-service** | Axum HTTP API server with auth, handlers, Stripe/Lago |
-| **z-billing-client** | HTTP client library for service-to-service calls |
-| **z-billing-lago** | Lago deployment management via Docker Compose |
+| **zpay-core** | Domain types (accounts, credits, pricing, usage events) |
+| **zpay-store** | Storage layer with PostgreSQL backend (`Store` trait) |
+| **zpay-service** | Axum HTTP API server with auth, handlers, Stripe/Lago |
+| **zpay-client** | HTTP client library for service-to-service calls |
+| **zpay-lago** | Lago deployment management via Docker Compose |
 
 ---
 
@@ -115,7 +113,7 @@ PostgreSQL database with three tables:
 
 Atomic operations: credit deduction uses `SELECT ... FOR UPDATE` row locking within a PostgreSQL transaction to prevent overdraft.
 
-zpay runs no database migrations: neither a release nor the service creates tables. In production they are in schema `zpay` of the Neon database `neondb`, created by PR #82's release; every connection sets `search_path` to `zpay`, a startup check reports missing tables in the log and in `/health` (`database`), and future schema changes are hand-run scripts ([docs/configuration.md](docs/configuration.md#decisions)). The tables the store code expects are in `crates/z-billing-store/tests/fixtures/schema.sql`, which the PostgreSQL tests load into their disposable databases.
+zpay runs no database migrations: neither a release nor the service creates tables. In production they are in schema `zpay` of the Neon database `neondb`, created by PR #82's release; every connection sets `search_path` to `zpay`, a startup check reports missing tables in the log and in `/health` (`database`), and future schema changes are hand-run scripts ([docs/configuration.md](docs/configuration.md#decisions)). The tables the store code expects are in `crates/zpay-store/tests/fixtures/schema.sql`, which the PostgreSQL tests load into their disposable databases.
 
 ### PostgreSQL tests
 

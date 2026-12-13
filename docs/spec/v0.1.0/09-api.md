@@ -1,4 +1,4 @@
-# Z-Billing v0.1.0 - HTTP API
+# zpay v0.1.0 - HTTP API
 
 This document specifies the HTTP API routes and request/response schemas.
 
@@ -296,7 +296,7 @@ service caller (see [08-authentication.md](08-authentication.md)).
 
 **Headers:**
 ```
-Authorization: Bearer <zauth access token, aud z-billing>
+Authorization: Bearer <zauth access token, aud zpay>
 ```
 
 **Request:**
@@ -491,7 +491,7 @@ All errors follow a consistent format:
 └─────────────────────────────────────────────────────────────────────────────┘
 
   ┌──────────┐    ┌──────────┐    ┌──────────┐    ┌──────────┐
-  │  Client  │    │ z-billing│    │  Stripe  │    │ Postgres │
+  │  Client  │    │ zpay     │    │  Stripe  │    │ Postgres │
   └────┬─────┘    └────┬─────┘    └────┬─────┘    └────┬─────┘
        │               │               │               │
        │ POST /v1/credits/purchase     │               │

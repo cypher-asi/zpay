@@ -20,10 +20,10 @@ erDiagram
     billing_product_links }o..o{ existing_billing_records : "selects by source + key"
 ```
 
-Code: tables in `crates/z-billing-store/tests/fixtures/schema.sql` (the test schema; zpay runs no migrations),
-store `crates/z-billing-store/src/catalog.rs` (the `Catalog` trait, reached
+Code: tables in `crates/zpay-store/tests/fixtures/schema.sql` (the test schema; zpay runs no migrations),
+store `crates/zpay-store/src/catalog.rs` (the `Catalog` trait, reached
 through `Store::catalog()`, implemented by `PgStore` and `MemoryStore`), HTTP
-`crates/z-billing-service/src/handlers/catalog.rs`.
+`crates/zpay-service/src/handlers/catalog.rs`.
 
 ## Tables
 
@@ -161,4 +161,4 @@ later with an additive schema change.
 11. **Same contract in memory.** `MemoryStore` seeds the same rows, so service
     tests see the production catalog; it counts only the native records it
     holds. The contract tests run against both stores
-    (`crates/z-billing-store/tests/catalog.rs`).
+    (`crates/zpay-store/tests/catalog.rs`).

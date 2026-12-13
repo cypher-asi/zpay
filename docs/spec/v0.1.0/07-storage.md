@@ -1,11 +1,11 @@
-# Z-Billing v0.1.0 - Storage Layer
+# zpay v0.1.0 - Storage Layer
 
 This document specifies the storage layer. PostgreSQL is zpay's database; the
 service requires `DATABASE_URL` and refuses to start without it.
 
 ## Overview
 
-The `z-billing-store` crate provides:
+The `zpay-store` crate provides:
 
 - **`Store` trait**: the storage interface used by the service's handlers
 - **`PgStore`**: the PostgreSQL implementation, built on `sqlx`
@@ -13,7 +13,7 @@ The `z-billing-store` crate provides:
   caller-owned `PgConnection`, so a caller can run several operations in one
   database transaction
 - **`MemoryStore`**: an in-process test double (see [MemoryStore](#memorystore))
-- **Test schema**: `crates/z-billing-store/tests/fixtures/schema.sql`, the
+- **Test schema**: `crates/zpay-store/tests/fixtures/schema.sql`, the
   tables the store expects, loaded only into disposable test databases. zpay
   runs no migrations ([configuration.md](../../configuration.md#decisions))
 
@@ -21,7 +21,7 @@ The `z-billing-store` crate provides:
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────┐
-│                              z-billing-store                                │
+│                              zpay-store                                     │
 └─────────────────────────────────────────────────────────────────────────────┘
 
   ┌──────────────────┐              ┌──────────────────┐
@@ -303,7 +303,7 @@ pool.
 ### Row mapping
 
 Rows are read into private `AccountRow`, `TransactionRow` and `UsageEventRow`
-structs (`sqlx::FromRow`) and converted into the `z-billing-core` types.
+structs (`sqlx::FromRow`) and converted into the `zpay-core` types.
 JSONB columns are decoded with `serde_json`. A JSONB value or transaction
 type that does not parse falls back to a default (no subscription, no
 auto-refill, `Purchase`, an `unknown` usage source/metric) rather than
@@ -312,8 +312,8 @@ failing the read.
 ## Usage Example
 
 ```rust
-use z_billing_store::{PgStore, Store};
-use z_billing_core::{UserId, Account, CreditTransaction};
+use zpay_store::{PgStore, Store};
+use zpay_core::{UserId, Account, CreditTransaction};
 
 let store = PgStore::new(pool);   // the database already has its tables
 

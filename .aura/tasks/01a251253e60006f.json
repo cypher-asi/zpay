@@ -54,7 +54,7 @@
       "ready": true
     }
   ],
-  "summary": "`f637204` already merged into `main` through queue entry **q6**, via [PR #19](https://github.com/cypher-asi/z-billing/pull/19). I verified the PR base is `main`, its state is `MERGED`, and the merge commit is `3ef6603`. No resubmission is needed; `master` was not recreated.",
+  "summary": "`f637204` already merged into `main` through queue entry **q6**, via [PR #19](https://github.com/cypher-asi/zpay/pull/19). I verified the PR base is `main`, its state is `MERGED`, and the merge commit is `3ef6603`. No resubmission is needed; `master` was not recreated.",
   "updated_ms": 1796660176653,
   "created_ms": 1796657725024
 }

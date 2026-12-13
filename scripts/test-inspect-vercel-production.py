@@ -335,9 +335,9 @@ def cases(tmp, port):
         'Could not read: database (no Production DATABASE_URL on the project).'))
     STUB.database_targets = ['production', 'preview']
 
-    STUB.root_directory = 'crates/z-billing-service'
+    STUB.root_directory = 'crates/zpay-service'
     check('subdirectory Root Directory', inspect(tmp, port), 1, present=(
-        'Root Directory: `crates/z-billing-service`', 'the root `vercel.json` is **not** read',
+        'Root Directory: `crates/zpay-service`', 'the root `vercel.json` is **not** read',
         'That directory has no `vercel.json` in this checkout',
         'Blocks a release: Root Directory is not the repository root'))
 

@@ -1,6 +1,6 @@
 #!/usr/bin/python3 -I
 """Linux local smoke test. First build the audited bridge with
-cargo build --offline --locked -p z-billing-vercel --bin billing
+cargo build --offline --locked -p zpay-vercel --bin billing
 Then run scripts/test-vercel-bridge.py as a non-root user (pg_config, ss required).
 To test another build of the same binary, pass its path, for example the
 prebuilt Vercel function:
@@ -142,7 +142,7 @@ def smoke(tmp):
         # zpay, where the function's connections look, as in production.
         run(*psql, '-c', 'CREATE SCHEMA zpay')
         run(*psql, '-1', '-c', 'SET search_path TO zpay',
-            '-f', ROOT/'crates/z-billing-store/tests/fixtures/schema.sql')
+            '-f', ROOT/'crates/zpay-store/tests/fixtures/schema.sql')
         with socket.socket() as probe:
             probe.bind(('127.0.0.1', 0))
             port = probe.getsockname()[1]

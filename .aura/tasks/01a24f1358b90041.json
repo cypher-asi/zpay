@@ -7,7 +7,7 @@
   "items": [
     {
       "id": "render-test",
-      "content": "Verify Render’s repo and branch, test deploy the intended revision, and check live health (needs you: Authenticate this project session to Render with permission to inspect and deploy the existing z-billing service. Do not paste credentials into chat.)",
+      "content": "Verify Render’s repo and branch, test deploy the intended revision, and check live health (needs you: Authenticate this project session to Render with permission to inspect and deploy the existing zpay service. Do not paste credentials into chat.)",
       "state": "closed",
       "assignee": "ENG56"
     },
@@ -31,7 +31,7 @@
       }
     }
   ],
-  "summary": "To verify whether `f9981565` is live and healthy, please connect this project session to Render with permission to inspect and deploy `z-billing`. Don’t paste credentials into chat.",
+  "summary": "To verify whether `f9981565` is live and healthy, please connect this project session to Render with permission to inspect and deploy `zpay`. Don’t paste credentials into chat.",
   "updated_ms": 1796623500679,
   "created_ms": 1796622997689
 }

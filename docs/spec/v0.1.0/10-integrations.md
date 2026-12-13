@@ -1,4 +1,4 @@
-# Z-Billing v0.1.0 - External Integrations
+# zpay v0.1.0 - External Integrations
 
 This document specifies the Stripe and Lago integrations.
 
@@ -47,7 +47,7 @@ pub struct StripeClient {
 
 #### Create Customer
 
-When a new account is created in z-billing:
+When a new account is created in zpay:
 
 ```rust
 stripe.create_customer(
@@ -172,7 +172,7 @@ pub struct PaymentIntent {
 - Invoice generation
 - Customer organization in Lago's system
 
-**Note:** Z-billing handles actual credit deduction. Lago is used for analytics and reporting.
+**Note:** zpay handles actual credit deduction. Lago is used for analytics and reporting.
 
 ### Configuration
 
@@ -384,7 +384,7 @@ Log invoice generation:
 └─────────────────────────────────────────────────────────────────────────────┘
 
   ┌──────────┐    ┌──────────┐    ┌──────────┐    ┌──────────┐
-  │  Client  │    │ z-billing│    │  Stripe  │    │   Lago   │
+  │  Client  │    │ zpay     │    │  Stripe  │    │   Lago   │
   └────┬─────┘    └────┬─────┘    └────┬─────┘    └────┬─────┘
        │               │               │               │
        │ POST /v1/accounts            │               │
@@ -418,7 +418,7 @@ Log invoice generation:
 └─────────────────────────────────────────────────────────────────────────────┘
 
   ┌──────────────┐    ┌──────────┐    ┌──────────┐    ┌──────────┐
-  │ aura-runtime │    │ z-billing│    │ Postgres │    │   Lago   │
+  │ aura-runtime │    │ zpay     │    │ Postgres │    │   Lago   │
   └──────┬───────┘    └────┬─────┘    └────┬─────┘    └────┬─────┘
          │                 │               │               │
          │ POST /v1/usage  │               │               │
@@ -450,7 +450,7 @@ Log invoice generation:
 └─────────────────────────────────────────────────────────────────────────────┘
 
   ┌──────────┐    ┌──────────┐    ┌──────────┐
-  │   Lago   │    │ z-billing│    │ Postgres │
+  │   Lago   │    │ zpay     │    │ Postgres │
   └────┬─────┘    └────┬─────┘    └────┬─────┘
        │               │               │
        │ Billing cycle │               │
