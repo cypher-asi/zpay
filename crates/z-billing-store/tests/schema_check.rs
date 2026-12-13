@@ -20,10 +20,11 @@ async fn load_into_zpay(db: &PgPool) {
 
 /// A pool to the test database whose sessions work in `zpay`, as
 /// `connect_options` opens them in production.
-async fn zpay_pool(db: &PgPool, user: Option<&str>) -> PgPool {
+/// `login` is another role's (name, password); `None` keeps the test's role.
+async fn zpay_pool(db: &PgPool, login: Option<(&str, &str)>) -> PgPool {
     let mut options: PgConnectOptions = (*db.connect_options()).clone();
-    if let Some(user) = user {
-        options = options.username(user);
+    if let Some((user, password)) = login {
+        options = options.username(user).password(password);
     }
     PgPoolOptions::new()
         .max_connections(2)
@@ -86,12 +87,14 @@ async fn a_missing_table_is_named(db: PgPool) {
 async fn missing_privileges_say_what_to_grant(db: PgPool) {
     load_into_zpay(&db).await;
     let role = format!("zpay_check_{}", uuid::Uuid::new_v4().simple());
-    sqlx::raw_sql(&format!("CREATE ROLE {role} LOGIN"))
+    // A password too: CI's server authenticates by password, not trust.
+    let password = uuid::Uuid::new_v4().simple().to_string();
+    sqlx::raw_sql(&format!("CREATE ROLE {role} LOGIN PASSWORD '{password}'"))
         .execute(&db)
         .await
         .unwrap();
 
-    let pool = zpay_pool(&db, Some(&role)).await;
+    let pool = zpay_pool(&db, Some((&role, &password))).await;
     let problem = check_schema(&pool, "zpay").await.unwrap_err();
     assert!(matches!(problem, SchemaProblem::NoUsage { .. }), "{problem}");
     assert!(problem.to_string().contains("GRANT USAGE ON SCHEMA zpay"), "{problem}");
