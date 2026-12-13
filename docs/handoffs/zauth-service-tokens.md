@@ -189,9 +189,11 @@ holds the credential (USER-ONLY, same reason as step A).
 Post aura-gateway's **identity UUID** (the `identity_id:` line from step A,
 not `machine_id:`) back to **#zpay**, along with the step D result (iss, aud,
 `active`). #zpay then sets `AURA_GATEWAY.identity_id` in
-`crates/z-billing-service/src/settings.rs` (now `None`, a placeholder) and
-ships it. Until then, zpay answers 403 to aura-gateway's tokens. The UUID is
-not a secret; the credential file is.
+`crates/z-billing-service/src/settings.rs` and ships it. The UUID is not a
+secret; the credential file is.
+
+**Done:** the user posted `c6f4fde9-84f5-43c0-8080-d3ea50806d9c` and zpay
+lets that identity in (`AURA_GATEWAY_IDENTITY` in `settings.rs`).
 
 ## 6. Looking up aura-gateway's identity
 

@@ -93,17 +93,23 @@ pub async fn zauth() -> MockServer {
         (GATEWAY, true),
         (REVOKED, false),
     ] {
-        Mock::given(method("POST"))
-            .and(path("/v1/auth/introspect"))
-            .and(body_partial_json(
-                json!({"token": token(&server.uri(), identity)}),
-            ))
-            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
-                "active": active,
-                "identity_id": active.then_some(identity),
-            })))
-            .mount(&server)
-            .await;
+        introspect_as(&server, identity, active).await;
     }
     server
+}
+
+/// Make the stand-in `server` answer introspection of `identity`'s token
+/// (from [`token`]) with `active`.
+pub async fn introspect_as(server: &MockServer, identity: &str, active: bool) {
+    Mock::given(method("POST"))
+        .and(path("/v1/auth/introspect"))
+        .and(body_partial_json(
+            json!({"token": token(&server.uri(), identity)}),
+        ))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "active": active,
+            "identity_id": active.then_some(identity),
+        })))
+        .mount(server)
+        .await;
 }

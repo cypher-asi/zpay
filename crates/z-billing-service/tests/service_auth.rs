@@ -11,7 +11,7 @@ use axum::http::StatusCode;
 use axum_test::{TestResponse, TestServer};
 use serde_json::{json, Value};
 use z_billing_service::service_access::{ServiceCaller, ServiceCallers};
-use z_billing_service::settings::AURA_GATEWAY;
+use z_billing_service::settings::{AURA_GATEWAY, AURA_GATEWAY_IDENTITY};
 use z_billing_service::{create_router, AppState, ServiceConfig};
 use z_billing_store::MemoryStore;
 
@@ -173,13 +173,38 @@ async fn signed_in_identities_that_are_not_service_callers_get_403() {
 }
 
 #[tokio::test]
-async fn placeholder_settings_let_no_service_in() {
+async fn production_callers_let_in_only_aura_gateways_real_identity() {
     let zauth = zauth::zauth().await;
-    assert_eq!(
-        AURA_GATEWAY.identity_id, None,
-        "fill in the test once the identity is known"
-    );
+    let real = AURA_GATEWAY_IDENTITY;
+    zauth::introspect_as(&zauth, real, true).await;
     let app = server(zauth.uri(), &[AURA_GATEWAY]);
+    check(&app, bearer(&zauth::token(&zauth.uri(), real)))
+        .await
+        .assert_status_ok();
+    // Any other signed-in identity, including the tests' stand-in gateway.
+    for identity in [zauth::GATEWAY, zauth::MEMBER, zauth::OPERATOR] {
+        check(&app, bearer(&zauth::token(&zauth.uri(), identity)))
+            .await
+            .assert_status(StatusCode::FORBIDDEN);
+    }
+    // No token, or a token for another audience, is still 401.
+    check(&app, None)
+        .await
+        .assert_status(StatusCode::UNAUTHORIZED);
+    let wrong_audience = zauth::token_with(&zauth.uri(), real, &json!({"aud": ["zero-vault"]}));
+    check(&app, bearer(&wrong_audience))
+        .await
+        .assert_status(StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn placeholder_callers_let_no_service_in() {
+    let zauth = zauth::zauth().await;
+    let placeholder = ServiceCaller {
+        name: "aura-gateway",
+        identity_id: None,
+    };
+    let app = server(zauth.uri(), &[placeholder]);
     check(&app, bearer(&zauth::token(&zauth.uri(), zauth::GATEWAY)))
         .await
         .assert_status(StatusCode::FORBIDDEN);
