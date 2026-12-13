@@ -157,7 +157,9 @@ pub const PRODUCTION: Settings = Settings {
     request_timeout_seconds: 30,
     // zauth serves its API and JWKS on the same origin as its sign-in page.
     auth_base_url: "https://zauth.zero.tech",
-    auth_issuer: None,
+    // Written out though it equals `auth_base_url`. zauth's `JWT_ISSUER`
+    // must be exactly this; its code default is `https://zid.zero.tech`.
+    auth_issuer: Some("https://zauth.zero.tech"),
     auth_audience: "zpay",
     // The operators are not a setting: the user keeps them in the
     // `OPERATOR_IDENTITY_IDS` environment variable (`crate::operator_access`).
@@ -295,6 +297,7 @@ mod tests {
     #[test]
     fn production_points_at_zpay_and_zero_sign_in() {
         assert_eq!(PRODUCTION.auth_base_url, "https://zauth.zero.tech");
+        assert_eq!(PRODUCTION.auth_issuer, Some("https://zauth.zero.tech"));
         assert_eq!(PRODUCTION.auth_audience, "zpay");
         assert_eq!(PRODUCTION.frontend_url, Some("https://zpay.zero.tech"));
         assert_eq!(PRODUCTION.cors_origins.len(), 0);
