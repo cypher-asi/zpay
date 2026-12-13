@@ -51,7 +51,7 @@ Serve a live workflow catalog and Operator-gated action endpoints from productio
 
 ## Backend: the live console API
 
-A new module `crates/z-billing-service/src/handlers/operator_console.rs` is always mounted and every route takes the `Operator` extractor, so 401/403/503 come from the same rule as `GET /operator/api/session`.
+A new module `crates/zpay-service/src/handlers/operator_console.rs` is always mounted and every route takes the `Operator` extractor, so 401/403/503 come from the same rule as `GET /operator/api/session`.
 
 - `GET /operator/api/workflows` returns the live catalog in the exact shape the console already validates (`id`, `title`, `category`, `kind`, `description`, `evidence`, `routes`).
 - `POST /operator/api/actions/:id` takes exactly `{"confirm":bool}` as JSON. Reads need `false`, writes need `true`. Responses are `{status, evidence, mode:"live", url?}` with `Cache-Control: no-store` and `x-zpay-stripe-mode: live`.
@@ -71,7 +71,7 @@ A new module `crates/z-billing-service/src/handlers/operator_console.rs` is alwa
 
 - `POST /operator/api/session` with `Authorization: Bearer <zero sign in token>` runs the full Operator check. Only on 200 does it set `access_token` as `HttpOnly; Secure; SameSite=Strict; Path=/operator`, with Max-Age running to the token's `exp`. 401/403/503 set nothing.
 - `DELETE /operator/api/session` clears the cookie.
-- The locked console page gets a "Sign in with a zero sign in access token" form that calls this once, and a sign-out button. The docs describe what zero sign in has to provide for a seamless flow: a z-billing audience token, or setting the cookie itself.
+- The locked console page gets a "Sign in with a zero sign in access token" form that calls this once, and a sign-out button. The docs describe what zero sign in has to provide for a seamless flow: a zpay audience token, or setting the cookie itself.
 
 ## Config hardening
 
